@@ -61,6 +61,10 @@ public abstract class UiTestContext : BunitContext
         // Scrolls the book reader to a block (index.html).
         JSInterop.SetupVoid("neLayout.scrollReaderTo", _ => true).SetVoidResult();
 
+        // The reader reports its top visible element (index.html).
+        JSInterop.SetupVoid("neLayout.watchTop", _ => true).SetVoidResult();
+        JSInterop.SetupVoid("neLayout.unwatchTop", _ => true).SetVoidResult();
+
         // The viewport frames of the repetitions minimap (index.html).
         JSInterop.SetupVoid("neRepetitions.trackViewports", _ => true).SetVoidResult();
         JSInterop.SetupVoid("neRepetitions.refresh", _ => true).SetVoidResult();

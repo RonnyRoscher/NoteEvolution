@@ -165,6 +165,42 @@
                     container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
                 }
             },
+            // Called by the book reader (BookReader.razor): reports the key of the top visible heading or text block to
+            // dotNetRef.TopChanged, at most once per animation frame and only when it changed. Registering again replaces
+            // the earlier registration of the container.
+            watchTop(container, dotNetRef) {
+                if (!container) { return; }
+                window.neLayout.unwatchTop(container);
+                let frame = 0;
+                let last;
+                const report = () => {
+                    frame = 0;
+                    const top = container.getBoundingClientRect().top;
+                    let key = null;
+                    for (const element of container.querySelectorAll('[id^="ne-reader-"]')) {
+                        if (element.getBoundingClientRect().bottom > top + 1) {
+                            key = element.id.replace(/^ne-reader-/, '');
+                            break;
+                        }
+                    }
+                    if (key !== last) {
+                        last = key;
+                        dotNetRef.invokeMethodAsync('TopChanged', key);
+                    }
+                };
+                const onScroll = () => { if (!frame) { frame = requestAnimationFrame(report); } };
+                container.addEventListener('scroll', onScroll, { passive: true });
+                container.neWatchTop = { onScroll, cancel: () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } } };
+                onScroll();
+            },
+            unwatchTop(container) {
+                const watch = container?.neWatchTop;
+                if (watch) {
+                    container.removeEventListener('scroll', watch.onScroll);
+                    watch.cancel();
+                    container.neWatchTop = null;
+                }
+            },
         };
 
         // The minimap of the repetitions tab (RepetitionMinimap.razor): its two viewport frames follow the scroll position

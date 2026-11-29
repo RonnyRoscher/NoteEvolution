@@ -1,0 +1,32 @@
+@using NoteEvolution.Core.Books
+@using NoteEvolution.UI.State
+@inject IStringLocalizer<Strings> L
+
+@* The breadcrumbs of the book reader (repetitions tab spec 4). A child of its own, so a new top element redraws only the
+   bar and not the whole book of the reader. *@
+<BreadcrumbBar Path="_path" OnPick="OnPick" />
+
+@code {
+    private Guid? _top;
+    private IReadOnlyList<Crumb> _path = [];
+
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+
+    /// <summary>A link of a heading was clicked.</summary>
+    [Parameter] public EventCallback<Crumb> OnPick { get; set; }
+
+    protected override void OnParametersSet() => _path = Breadcrumbs.PathOf(Book, _top, L);
+
+    /// <summary>The reader's top visible element is now <paramref name="key"/> (<c>null</c>: none); shows its path.</summary>
+    public void Show(Guid? key)
+    {
+        if (key == _top)
+        {
+            return;
+        }
+
+        _top = key;
+        _path = Breadcrumbs.PathOf(Book, _top, L);
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

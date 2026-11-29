@@ -155,6 +155,64 @@ public class BookReaderTests : UiTestContext
     }
 
     [Fact]
+    public void Reader_HeadingsHaveReaderIds()
+    {
+        var f = Build();
+        var cut = Render(f);
+
+        var headings = f.Book.Root.Children.Where(c => c.AppendixKind == AppendixKind.None).ToList();
+        Assert.Equal(
+            [$"ne-reader-{headings[0].Key}", $"ne-reader-{headings[1].Key}"],
+            cut.FindAll(".ne-reader-heading").Select(h => h.Id));
+    }
+
+    [Fact]
+    public async Task Reader_ShowsTheBreadcrumbsOfTheReportedTopElement()
+    {
+        var f = Build();
+        var cut = Render(f);
+        Assert.Empty(cut.FindAll(".ne-crumbs .ne-crumb"));
+        Assert.Contains(JSInterop.Invocations, i => i.Identifier == "neLayout.watchTop");
+
+        // The block "beta" lies under the heading "Zwei".
+        await cut.InvokeAsync(() => cut.Instance.TopChanged(f.Pair.B.ToString()));
+
+        cut.WaitForAssertion(() => Assert.Equal(["Zwei"], cut.FindAll(".ne-crumbs .ne-crumb").Select(c => c.TextContent)));
+
+        await cut.InvokeAsync(() => cut.Instance.TopChanged(null));
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".ne-crumbs .ne-crumb")));
+    }
+
+    [Fact]
+    public async Task Reader_CrumbClick_ScrollsTheReader_HitUnchanged()
+    {
+        var f = Build();
+        var cut = Render(f, f.Pair, f.Pair.B, revision: 1);
+        await cut.InvokeAsync(() => cut.Instance.TopChanged(f.Pair.B.ToString()));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-crumbs .ne-crumb")));
+        var scrolls = Scrolls;
+        var eins = f.Book.Root.Children.ElementAt(1).Key;
+
+        cut.FindAll(".ne-crumbs .ne-crumb")[0].Click();
+
+        Assert.Equal(scrolls + 1, Scrolls);
+        Assert.Equal($"ne-reader-{eins}", JSInterop.Invocations.Last(i => i.Identifier == "neLayout.scrollReaderTo").Arguments[1]);
+        Assert.Single(cut.FindAll(".ne-rep-current-block"));
+        Assert.Equal($"ne-reader-{f.Pair.B}", cut.Find(".ne-rep-current-block").Id);
+    }
+
+    [Fact]
+    public void Reader_Dispose_UnregistersTheWatch()
+    {
+        var cut = Render(Build());
+
+        Dispose();
+
+        Assert.Contains(JSInterop.Invocations, i => i.Identifier == "neLayout.unwatchTop");
+    }
+
+    [Fact]
     public void Reader_SameRevision_DoesNotRenderAgain()
     {
         var f = Build();
