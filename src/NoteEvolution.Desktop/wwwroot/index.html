@@ -185,7 +185,7 @@
                     }
                     if (key !== last) {
                         last = key;
-                        dotNetRef.invokeMethodAsync('TopChanged', key);
+                        dotNetRef.invokeMethodAsync('TopChanged', key).catch(() => {});
                     }
                 };
                 const onScroll = () => { if (!frame) { frame = requestAnimationFrame(report); } };

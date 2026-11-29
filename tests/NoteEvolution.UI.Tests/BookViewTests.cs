@@ -432,6 +432,26 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
+    public async Task OtherBook_WhileHidden_SecondViewOpensAtTheMainViewsPlace()
+    {
+        await State.ShowSecondViewAsync(true);
+        var second = State.SecondView;
+        second.TakePendingReveal();
+        second.Cursor = CursorOf("Text zwei");
+        second.TopKey = KeyOf("# Zwei");
+        await State.ShowSecondViewAsync(false);
+
+        State.CurrentBook = _opened.FindBook("Buch - Beta");
+        var place = Guid.NewGuid();
+        State.ActiveView.TopKey = place;
+        await State.ShowSecondViewAsync(true);
+
+        // A fresh start, not a restore of the old book's place.
+        Assert.Null(second.PendingRestore);
+        Assert.Equal(place, second.PendingReveal);
+    }
+
+    [Fact]
     public async Task HiddenAndShownAgain_KeepsItsView_RestoresItsCursorAndTop()
     {
         await State.ShowSecondViewAsync(true);

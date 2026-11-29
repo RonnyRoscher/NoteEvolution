@@ -83,6 +83,11 @@ speichert zuerst den Text der Zweitansicht; konnte er nicht gespeichert werden, 
 Hauptansicht wieder aktiv. Die Breite stellt der Trenner zwischen Mitte und rechtem Bereich ein. (Die frühere geteilte
 Ansicht mit „⇅“ und Strg+Alt+S gibt es nicht mehr; ihre Einstellungen werden beim Laden übergangen.)
 
+**Brotkrumen:** Oben in der Hauptansicht, in der Buch Zweitansicht und im Leser des Tabs „Wiederholungen“ steht eine
+Leiste mit dem Überschriftenpfad der obersten sichtbaren Stelle („Vorspann“, „Anhang › …“). Ein Klick auf einen Teil
+springt in dieser Ansicht zu der Überschrift; im Leser scrollt er nur und ändert den Treffer nicht. Lange Pfade zeigen
+die letzten vier Teile mit „…“ davor, der ganze Pfad steht im Tooltip.
+
 Zwischen den beiden Ansichten lässt sich verschieben: Ganze Textblöcke, am farbigen Balken links gepackt, wandern samt
 Unterpunkten in den Editor der anderen Ansicht (hinter den Block, über dem sie losgelassen werden) oder auf eine
 Überschrift der Gliederung (ans Ende ihres Textes). Die Blöcke behalten `id::`, Quellen und Datum, die Notizen bleiben

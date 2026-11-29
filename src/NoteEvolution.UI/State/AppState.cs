@@ -333,6 +333,9 @@ public sealed class AppState
                     view.RangeLevel = 0;
                     view.TopKey = null;
                 }
+
+                // A new book is a fresh start: the second view, shown next, opens where the main view stands.
+                _secondShownBefore = false;
             }
 
             _sessionChanged = false;
