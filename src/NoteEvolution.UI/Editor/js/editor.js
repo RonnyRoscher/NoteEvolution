@@ -1047,6 +1047,20 @@ function selectedParagraph(state) {
 /** Tab in a text block's own text (its first paragraph): the block goes into the one before it (Einordnen spec 4). */
 const inBlockText = state => selectedParagraph(state)?.[0] === 0;
 
+/**
+ * Backspace with an empty selection at the start of a text block's own text (its first paragraph) right after another
+ * text block: C# joins the two as „Zusammenfügen“ does (Zweitansicht spec 5).
+ */
+const atTextStartAfterTextBlock = state => {
+    const { selection } = state;
+    const { $from } = selection;
+    if (!selection.empty || $from.parentOffset !== 0 || selectedParagraph(state)?.[0] !== 0) {
+        return false;
+    }
+    const index = $from.index(0);
+    return index > 0 && state.doc.child(index - 1).type.name === 'textBlock';
+};
+
 /** Shift+Tab in a sub-point of level 1: it becomes a text block of its own (Einordnen spec 4). */
 const inFirstLevel = state => {
     const at = selectedParagraph(state);
@@ -1057,7 +1071,8 @@ const inFirstLevel = state => {
  * The editing shortcuts. The structure commands (spec 3), the range steps (Alt+Up / Alt+Down) and toggling a remark
  * (Ctrl+Shift+N) run in C#: their shortcuts call options.onSectionCommand with the SectionCommand member name. Tab
  * and Shift+Tab move sub-points here, but a heading, a text block's own text (IndentText) and a sub-point of level 1
- * leaving its block (OutdentDetail) in C#.
+ * leaving its block (OutdentDetail) in C#. Backspace at the start of a heading (RemoveHeading) and at the start of a
+ * text block's own text after a text block (JoinPrevious) runs in C# as well.
  */
 const Keys = Extension.create({
     name: 'noteEvolutionKeys',
@@ -1088,6 +1103,10 @@ const Keys = Extension.create({
                 }
                 if (selection.empty && selection.$from.parentOffset === 0 && inHeading(state)) {
                     return section('RemoveHeading')();
+                }
+                // Handled here even when C# refuses the join: ProseMirror's own join would make the text a sub-point.
+                if (atTextStartAfterTextBlock(state)) {
+                    return section('JoinPrevious')();
                 }
                 return deleteReference(state, view.dispatch, false);
             },

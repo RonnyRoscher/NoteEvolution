@@ -93,6 +93,12 @@ public enum SectionCommand
     /// does (<see cref="State.ManuscriptCommands.OutdentAsync"/>).
     /// </summary>
     OutdentDetail,
+
+    /// <summary>
+    /// Backspace at the start of a text block's own text: joins it with the text block before it as „Zusammenfügen“
+    /// does for those two (<see cref="State.ManuscriptCommands.RunAsync"/>).
+    /// </summary>
+    JoinPrevious,
 }
 
 /// <summary>The picture of an image node.</summary>

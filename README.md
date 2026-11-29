@@ -151,6 +151,14 @@ neuen leeren Textblock auf derselben Ebene dahinter an (wie Strg+Enter dort); Ta
 Ende eines Unterpunkts folgt ein Unterpunkt derselben Stufe, am Ende des eigenen Texts eines Blocks mit Unterpunkten
 ein neuer erster Unterpunkt.
 
+**Rücktaste am Anfang eines Textblocks** (am Anfang seines eigenen Texts, ohne Auswahl) verbindet ihn mit dem
+Textblock direkt davor im selben Abschnitt, genau wie „Zusammenfügen“ für diese zwei Blöcke: die Texte werden durch
+eine Leerzeile getrennt, die Unterpunkte wandern mit, die Quellen werden vereinigt, und die `used-in::`-Verweise der
+Notizen zeigen danach auf den vorderen Block, der seinen Status behält. Der Cursor steht an der Nahtstelle; ein
+„Rückgängig: Zusammenfügen“ nimmt es zurück. Ist einer der beiden ein Bildblock oder hat einen ausgeschlossenen
+Status (Relevant, Bemerkung), oder ist ein Konflikt offen, passiert nichts. Steht davor eine Überschrift, und am Anfang
+eines Unterpunkts, wirkt die Rücktaste wie bisher.
+
 **Fett und kursiv:** Die Knöpfe **B** und *I* in der Leiste (wie Strg+B und Strg+I) setzen oder entfernen Fett bzw.
 Kursiv für den markierten Text, auch über mehrere Absätze; ohne Markierung gilt es für das, was als Nächstes getippt
 wird. Getippte Sterne (`**Text**`, `*Text*`) werden beim Schließen zur Formatierung. Im Absatz mit dem Cursor zeigt der

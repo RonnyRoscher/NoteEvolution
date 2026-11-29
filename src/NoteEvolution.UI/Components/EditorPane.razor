@@ -513,7 +513,7 @@
             return;
         }
 
-        // Merge goes through the link service, which names its undo action itself.
+        // Merge and JoinPrevious go through the link service, which names its undo action itself.
         var undo = command switch
         {
             SectionCommand.Wrap => L["UndoWrap"],
