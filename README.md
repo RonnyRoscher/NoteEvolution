@@ -73,10 +73,12 @@ Gliederung steht der Titel des Buchs mit der Wortzahl des ganzen Buchs; ein Klic
 **Buch Zweitansicht:** Der letzte Tab rechts („Buch Zweitansicht“) zeigt das Buch ein zweites Mal, voll bearbeitbar,
 mit eigenem Cursor, eigener Stelle, Brotkrumen, Abschnittsleiste und denselben Markierungen wie die Hauptansicht; so
 lässt sich an zwei Stellen des Buchs zugleich arbeiten. Beim ersten Öffnen steht sie dort, wo die Hauptansicht gerade
-steht; wechselt man den Tab und kommt zurück, steht sie wieder an ihrer Stelle. Die Ansicht, in die zuletzt geklickt
-oder getippt wurde, ist die aktive (schmaler Akzentstrich über ihren Brotkrumen); nur sie hat die Abschnittsleiste, die
-Gliederung links zeigt ihren Abschnitt, und „Rückgängig“, „Übernehmen an Cursor“ und Sprünge (Zuletzt geändert, ◀ ▶,
-Notizen, Suche, Wiederholungen, Quellen) wirken in ihr. Wer den Tab verlässt oder den rechten Bereich einklappt,
+steht; wechselt man den Tab und kommt zurück, steht sie wieder an ihrer Stelle (Cursor und Scrollposition bleiben). Die
+Ansicht, in die zuletzt geklickt oder getippt wurde, ist die aktive (schmaler Akzentstrich über ihren Brotkrumen); nur
+sie hat die Abschnittsleiste, die Gliederung links zeigt ihren Abschnitt, und „Rückgängig“ sowie Sprünge aus der
+Gliederung, „Zuletzt geändert“, ◀ ▶ und den Brotkrumen wirken in ihr. Was einen anderen Tab braucht (Notizen
+übernehmen, Suche, Wiederholungen, eine Quelle öffnen, ein Klick auf einen Abdeckungsbalken), schließt die
+Zweitansicht und wirkt in der Hauptansicht. Wer den Tab verlässt oder den rechten Bereich einklappt,
 speichert zuerst den Text der Zweitansicht; konnte er nicht gespeichert werden, bleibt der Tab offen. Danach ist die
 Hauptansicht wieder aktiv. Die Breite stellt der Trenner zwischen Mitte und rechtem Bereich ein. (Die frühere geteilte
 Ansicht mit „⇅“ und Strg+Alt+S gibt es nicht mehr; ihre Einstellungen werden beim Laden übergangen.)

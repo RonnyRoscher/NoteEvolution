@@ -116,6 +116,16 @@ public sealed class FakeEditorInterop : IEditorInterop, IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>The places restored (<see cref="RestorePlaceAsync"/>): the cursor's element and offset, and the top element.</summary>
+    public List<(Guid? CursorKey, int Offset, Guid? TopKey)> Restores { get; } = [];
+
+    public Task RestorePlaceAsync(Guid? cursorKey, int offset, Guid? topKey)
+    {
+        Restores.Add((cursorKey, offset, topKey));
+        Calls.Add($"restore:{cursorKey}:{offset}:{topKey}");
+        return Task.CompletedTask;
+    }
+
     public Task SetMarkedAsync(IReadOnlyList<MarkedNode> nodes)
     {
         Marked.Add([.. nodes]);

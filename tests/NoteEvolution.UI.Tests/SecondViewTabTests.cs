@@ -23,7 +23,10 @@ public class SecondViewTabTests : UiTestContext
             "- # Eins\n" +
             "\t- Erster Text\n" +
             "- # Zwei\n" +
-            "\t- Dritter Text\n"));
+            "\t- Dritter Text\n"),
+        ("pages/Ideen.md", "- Seitennotiz ohne Datum\n  id:: " + PageNoteId + "\n"));
+
+    private const string PageNoteId = "33333333-cccc-4ccc-8ccc-111111111111";
 
     protected override void Dispose(bool disposing)
     {
@@ -142,7 +145,8 @@ public class SecondViewTabTests : UiTestContext
         OpenSecondView(cut, () => Editors[1]);
         var second = State.SecondView;
         await cut.InvokeAsync(() => Editors[1].Callbacks!.OnEditorFocused());
-        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnCursorChanged(CursorIn("Dritter Text")));
+        var cursor = CursorIn("Dritter Text") with { Offset = 4 };
+        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnCursorChanged(cursor));
         await cut.InvokeAsync(() => Editors[1].Callbacks!.OnTopBlockChanged(KeyOf("# Zwei")));
 
         cut.Find(".ne-tab-search").Click();
@@ -160,9 +164,10 @@ public class SecondViewTabTests : UiTestContext
 
         OpenSecondView(cut, () => Editors[2]);
 
+        // Its cursor at the same element and offset (without scrolling to it, without the focus), "Zwei" on top again.
         Assert.Same(second, State.Views[1]);
-        cut.WaitForAssertion(() => Assert.Contains(KeyOf("# Zwei"), Editors[2].Reveals));
-        Assert.All(Editors[2].RevealFocus, Assert.False);
+        cut.WaitForAssertion(() => Assert.Equal(new List<(Guid?, int, Guid?)> { (KeyOf("Dritter Text"), 4, KeyOf("# Zwei")) }, Editors[2].Restores));
+        Assert.Empty(Editors[2].Reveals);
         Assert.Same(State.Views[0], State.ActiveView);
     }
 
@@ -250,6 +255,52 @@ public class SecondViewTabTests : UiTestContext
         Assert.Same(State.Views[0], State.ActiveView);
         Assert.Single(cut.FindComponents<EditorPane>());
         Assert.Empty(cut.FindAll(".ne-editor-pane.active"));
+    }
+
+    [Fact]
+    public async Task CoverageClick_WhileTheSecondViewIsActive_SelectsInTheMainView_RelevantShowsThatSection()
+    {
+        var cut = RenderShell();
+        OpenSecondView(cut, () => Editors[1]);
+        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnEditorFocused());
+        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnCursorChanged(CursorIn("Erster Text")));
+        Assert.Same(State.SecondView, State.ActiveView);
+        var zwei = Book.Root.Children.Single(n => n.Title == "Zwei");
+        await cut.InvokeAsync(() =>
+        {
+            State.Session!.Coverage = new Coverage(
+                new Dictionary<Guid, SectionCoverage> { [zwei.Key] = new(zwei.Key, 1, 1, 0, 1, 1, 0, true) },
+                0, [], [], Checked: 0, Unused: 0, Settled: 0, Book.LinkName);
+            Settings.ShowCoverage = true;
+            State.Notify();
+        });
+        var reveals = Editors[0].Reveals.Count;
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-outline-coverage")));
+        cut.Find(".ne-outline-coverage").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-tab-relevant.active")));
+        Assert.False(State.SecondViewShown);
+        Assert.Same(State.Views[0], State.ActiveView);
+        Assert.Equal(zwei.Key, State.CurrentSectionKey);
+        Assert.Equal(zwei.Key, State.Views[0].CurrentSectionKey);
+        cut.WaitForAssertion(() => Assert.Contains(zwei.Key, Editors[0].Reveals.Skip(reveals)));
+        Assert.Equal("Zwei", cut.Find(".ne-outline-row.selected .ne-outline-title").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task SourceChipInTheSecondView_ForANoteOutsideTheJournal_ShowsItsCardAboveTheJournal()
+    {
+        var cut = RenderShell();
+        OpenSecondView(cut, () => Editors[1]);
+        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnEditorFocused());
+
+        await cut.InvokeAsync(() => Editors[1].Callbacks!.OnChipClicked(Guid.Parse(PageNoteId)));
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-tab-journal.active")));
+        Assert.False(State.SecondViewShown);
+        Assert.Same(State.Views[0], State.ActiveView);
+        cut.WaitForAssertion(() => Assert.Contains("Seitennotiz ohne Datum", cut.Find(".ne-note-focused").TextContent));
     }
 
     [Fact]

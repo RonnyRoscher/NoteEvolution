@@ -231,6 +231,14 @@ public interface IEditorInterop : IAsyncDisposable
     /// </summary>
     Task RevealAsync(Guid elementKey, int offset = 0, bool focus = true);
 
+    /// <summary>
+    /// Shows the book again at a view's place (the second view's tab opened again, spec 2): the cursor goes back to the
+    /// element <paramref name="cursorKey"/>, <paramref name="offset"/> characters into its text, without scrolling to it
+    /// and without the focus; the element <paramref name="topKey"/> is scrolled to the top of the visible area. Without
+    /// <paramref name="topKey"/> the cursor's element is scrolled into view if it is not; unknown elements are ignored.
+    /// </summary>
+    Task RestorePlaceAsync(Guid? cursorKey, int offset, Guid? topKey);
+
     /// <summary>Splits the text block at the cursor in two, as Ctrl+Enter does, and gives the editor the focus back.</summary>
     Task SplitAtCursorAsync();
 

@@ -447,18 +447,26 @@ public class BookViewTests : IDisposable
         Assert.Same(second, State.SecondView);
         Assert.Equal(KeyOf("Text zwei"), second.Cursor!.Key);
 
-        // Without a reported top element its cursor is revealed; with one, that element.
+        // Its cursor goes back where it was (no reveal moves it), with its top element if it reported one.
         State.CurrentSectionKey = KeyOf("# Eins");
         await State.ShowSecondViewAsync(true);
-        Assert.Equal(KeyOf("Text zwei"), second.PendingReveal);
-        Assert.False(second.PendingRevealFocus);
+        Assert.Null(second.PendingReveal);
+        Assert.Equal((CursorOf("Text zwei"), (Guid?)null), second.PendingRestore);
         Assert.Equal(KeyOf("# Zwei"), second.CurrentSectionKey);
 
+        second.TakePendingRestore();
+        second.Cursor = CursorOf("Text zwei", 5);
         second.TopKey = KeyOf("# Zwei");
         await State.ShowSecondViewAsync(false);
         await State.ShowSecondViewAsync(true);
-        Assert.Equal(KeyOf("# Zwei"), second.PendingReveal);
-        Assert.False(second.PendingRevealFocus);
+        Assert.Equal((CursorOf("Text zwei", 5), (Guid?)KeyOf("# Zwei")), second.PendingRestore);
+        Assert.Equal(CursorOf("Text zwei", 5), second.Cursor);
+
+        // A jump asked for afterwards replaces the restore.
+        await State.ActivateAsync(second);
+        State.RevealElement(KeyOf("Text eins"));
+        Assert.Null(second.PendingRestore);
+        Assert.Equal(KeyOf("Text eins"), second.PendingReveal);
     }
 
     [Fact]

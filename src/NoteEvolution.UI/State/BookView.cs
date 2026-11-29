@@ -94,10 +94,37 @@ public sealed class BookView
     /// </summary>
     internal void RequestReveal(Guid elementKey, int offset, bool focus = true)
     {
+        PendingRestore = null;
         PendingReveal = elementKey;
         PendingRevealOffset = offset;
         PendingRevealFocus = focus;
         RevealRequested?.Invoke(elementKey);
+    }
+
+    /// <summary>
+    /// The place the editor is to show the view at again (its cursor and its top visible element, see
+    /// <see cref="RequestRestore"/>), until the editor has done so; <c>null</c> if none. A reveal asked for later replaces it.
+    /// </summary>
+    public (CursorInfo? Cursor, Guid? TopKey)? PendingRestore { get; private set; }
+
+    /// <summary>
+    /// Asks the editor to show the view at its own place again, without the focus: <see cref="Cursor"/> where it was and
+    /// <see cref="TopKey"/> at the top (spec 2, the second view shown again). Clears a pending reveal and raises
+    /// <see cref="RevealRequested"/>.
+    /// </summary>
+    internal void RequestRestore()
+    {
+        PendingReveal = null;
+        PendingRestore = (Cursor, TopKey);
+        RevealRequested?.Invoke(TopKey ?? Cursor?.Key ?? CurrentSectionKey);
+    }
+
+    /// <summary>Returns <see cref="PendingRestore"/> and clears it; called by the editor when it restores the place.</summary>
+    public (CursorInfo? Cursor, Guid? TopKey)? TakePendingRestore()
+    {
+        var pending = PendingRestore;
+        PendingRestore = null;
+        return pending;
     }
 
     /// <summary>Returns <see cref="PendingReveal"/> and clears it; called by the editor when it reveals the element.</summary>

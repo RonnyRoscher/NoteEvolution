@@ -236,7 +236,8 @@ else
 
     /// <summary>
     /// Brings the note with the block id <paramref name="noteId"/> into view: the Journal tab jumps to it if the note is
-    /// a journal entry the filter shows; else (no date, or hidden by the filter) its card is shown at the top of the pane.
+    /// a journal entry the filter shows; else (no date, or hidden by the filter) its card is shown at the top of the pane
+    /// (from the repetitions tab or the second view, above the Journal).
     /// The block can be a sub-bullet; the card is always its root note's.
     /// </summary>
     private void OnNoteRevealRequested(Guid noteId) => _ = InvokeAsync(async () =>
@@ -271,8 +272,16 @@ else
         }
         else
         {
+            // The card is shown above the notes of a tab; the repetitions tab and the second view have none, so the
+            // pane goes to the Journal (leaving the second view saves its text first; if that fails, nothing happens).
+            if (_tab is (Tab.Repetitions or Tab.SecondView) && !await SelectTabAsync(Tab.Journal))
+            {
+                return;
+            }
+
             State.FocusedNoteKey = note.Key;
             State.Notify();
+            StateHasChanged();
         }
     });
 

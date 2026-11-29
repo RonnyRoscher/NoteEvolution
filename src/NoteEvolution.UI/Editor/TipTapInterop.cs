@@ -38,6 +38,9 @@ public sealed class TipTapInterop(IJSRuntime js, AppState state) : IEditorIntero
     public async Task RevealAsync(Guid elementKey, int offset = 0, bool focus = true) =>
         await Initialized.InvokeVoidAsync("reveal", elementKey == Guid.Empty ? null : elementKey.ToString("D"), offset, focus);
 
+    public async Task RestorePlaceAsync(Guid? cursorKey, int offset, Guid? topKey) =>
+        await Initialized.InvokeVoidAsync("restorePlace", cursorKey?.ToString("D"), offset, topKey?.ToString("D"));
+
     public async Task SplitAtCursorAsync() => await Initialized.InvokeVoidAsync("splitAtCursor");
 
     public async Task ShiftDepthAsync(int delta) => await Initialized.InvokeVoidAsync("shiftDepth", delta);

@@ -1110,6 +1110,14 @@
     /// </summary>
     private async Task RevealPendingAsync()
     {
+        if (MyView.TakePendingRestore() is { } place)
+        {
+            // The view shown again (its tab opened): its cursor and its top element where they were.
+            await PushMarkedAsync();
+            await Editor.RestorePlaceAsync(place.Cursor?.Key, place.Cursor?.Offset ?? 0, place.TopKey);
+            return;
+        }
+
         var offset = MyView.PendingRevealOffset;
         var focus = MyView.PendingRevealFocus;
         if (MyView.TakePendingReveal() is { } elementKey)

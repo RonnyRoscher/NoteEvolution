@@ -107,9 +107,9 @@ public sealed class AppState
 
     /// <summary>
     /// Shows or hides the second view (its tab of the notes pane appears or goes); raises <see cref="Notify"/>. Shown the
-    /// first time, it starts at the active view's place (its top visible element, else its section); shown again, at its
-    /// own place (its top visible element, else its cursor, else its section). Either way its editor is asked to reveal
-    /// that place without taking the focus. Hiding first saves the second editor's pending text (an exception from that
+    /// first time, it starts at the active view's place (its top visible element, else its section), revealed without
+    /// taking the focus; shown again, at its own place: its cursor where it was and its top visible element at the top
+    /// (<see cref="BookView.RequestRestore"/>; only its section, revealed, if it has neither). Hiding first saves the second editor's pending text (an exception from that
     /// propagates and nothing changes); if the editor still holds text it could not save, the view stays shown, so the
     /// text is not lost. Otherwise it leaves <see cref="Views"/> and the main view becomes active, with its own place.
     /// </summary>
@@ -123,20 +123,28 @@ public sealed class AppState
         if (shown)
         {
             var second = SecondView;
-            Guid place;
-            if (_secondShownBefore)
+            if (_secondShownBefore && (second.Cursor is not null || second.TopKey is not null))
             {
-                place = second.TopKey ?? second.Cursor?.Key ?? second.CurrentSectionKey;
+                // Its cursor and its scroll position stay (spec 2): the cursor where it was, the top element on top.
+                second.RequestRestore();
             }
             else
             {
-                second.CurrentSectionKey = _active.CurrentSectionKey;
-                place = _active.TopKey ?? _active.CurrentSectionKey;
-                _secondShownBefore = true;
-            }
+                Guid place;
+                if (_secondShownBefore)
+                {
+                    place = second.CurrentSectionKey;
+                }
+                else
+                {
+                    second.CurrentSectionKey = _active.CurrentSectionKey;
+                    place = _active.TopKey ?? _active.CurrentSectionKey;
+                    _secondShownBefore = true;
+                }
 
-            // Shown at that place, while the focus stays where it is.
-            second.RequestReveal(place, 0, focus: false);
+                // Shown at that place, while the focus stays where it is.
+                second.RequestReveal(place, 0, focus: false);
+            }
             SecondViewShown = true;
             Views = [_first, second];
             Notify();

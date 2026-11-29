@@ -1740,6 +1740,54 @@ export function createEditor(host, dotnet, options = {}) {
     // The repetition marks set by setRepetitionMarks; kept for every later document.
     let repetitionMarks = [];
 
+    /**
+     * Where the element with the key is in the document (null: the start of the book): its node position, the position
+     * its text starts at and the size of that text; null if the document has no such element.
+     */
+    const findTarget = key => {
+        const doc = editor.state.doc;
+        let target = key ? null : { pos: 0, at: TextSelection.atStart(doc).from, size: 0 };
+        doc.forEach((node, offset) => {
+            if (target) {
+                return;
+            }
+            if (node.attrs.key === key) {
+                // A heading's title starts inside it, a text block's text inside its first paragraph.
+                const heading = node.type.name === 'heading';
+                target = { pos: offset, at: offset + (heading ? 1 : 2), size: (heading ? node : node.firstChild).content.size };
+            } else if (node.type.name === 'textBlock') {
+                node.forEach((para, paraOffset, index) => {
+                    if (!target && index > 0 && para.attrs.key === key) {
+                        target = { pos: offset + 1 + paraOffset, at: offset + 2 + paraOffset, size: para.content.size };
+                    }
+                });
+            }
+        });
+        return target;
+    };
+
+    /** Puts the cursor textOffset characters into the text of a target of findTarget (clamped to it), without scrolling. */
+    const placeCursor = (target, textOffset) => {
+        const at = target.at + Math.max(0, Math.min(textOffset || 0, target.size));
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
+    };
+
+    /**
+     * Scrolls the element of a target of findTarget to the top of the visible area (the pane's scroll-padding-top keeps
+     * it below the breadcrumbs): always with toTop, else only if it is not in view.
+     */
+    const scrollToTarget = (target, toTop) => {
+        const dom = editor.view.nodeDOM(target.pos);
+        if (!(dom instanceof Element)) {
+            return;
+        }
+        const rect = dom.getBoundingClientRect();
+        const area = visibleArea(scrollParent(host));
+        if (toTop || rect.top < area.top + crumbsHeight() || rect.bottom > area.bottom) {
+            dom.scrollIntoView({ block: 'start' });
+        }
+    };
+
     /** Reports the element at the cursor when it, or the offset in it, changed. */
     const reportCursor = state => {
         const element = currentElement(state);
@@ -2093,29 +2141,11 @@ export function createEditor(host, dotnet, options = {}) {
             editor.chain().focus().command(shiftDepth(delta)).run();
         },
         reveal(key, textOffset = 0, focus = true) {
-            const doc = editor.state.doc;
-            let target = key ? null : { pos: 0, at: TextSelection.atStart(doc).from, size: 0 };
-            doc.forEach((node, offset) => {
-                if (target) {
-                    return;
-                }
-                if (node.attrs.key === key) {
-                    // A heading's title starts inside it, a text block's text inside its first paragraph.
-                    const heading = node.type.name === 'heading';
-                    target = { pos: offset, at: offset + (heading ? 1 : 2), size: (heading ? node : node.firstChild).content.size };
-                } else if (node.type.name === 'textBlock') {
-                    node.forEach((para, paraOffset, index) => {
-                        if (!target && index > 0 && para.attrs.key === key) {
-                            target = { pos: offset + 1 + paraOffset, at: offset + 2 + paraOffset, size: para.content.size };
-                        }
-                    });
-                }
-            });
+            const target = findTarget(key);
             if (!target) {
                 return;
             }
-            const at = target.at + Math.max(0, Math.min(textOffset || 0, target.size));
-            editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, at)));
+            placeCursor(target, textOffset);
             // The user types on right there; a text field that has the focus meanwhile (e.g. renaming an outline
             // heading after a double click) keeps it.
             const active = document.activeElement;
@@ -2123,14 +2153,25 @@ export function createEditor(host, dotnet, options = {}) {
                 editor.view.focus();
             }
             // ProseMirror scrolls to the selection only while the editor has the focus, and focus() does not scroll.
-            const dom = editor.view.nodeDOM(target.pos);
-            if (dom instanceof Element) {
-                const rect = dom.getBoundingClientRect();
-                const area = visibleArea(scrollParent(host));
-                if (rect.top < area.top + crumbsHeight() || rect.bottom > area.bottom) {
-                    // The pane's scroll-padding-top keeps the element below the breadcrumbs.
-                    dom.scrollIntoView({ block: 'start' });
-                }
+            scrollToTarget(target, false);
+            reportTop();
+        },
+        /**
+         * Shows a book view again at its place (spec 2, the second view's tab opened again): the cursor goes back to
+         * the element cursorKey at textOffset (as reveal places it, but without scrolling to it and without the
+         * focus), and the element topKey is scrolled to the top of the visible area, below the breadcrumbs. Without
+         * topKey the cursor's element is scrolled into view if it is not; unknown keys are ignored.
+         */
+        restorePlace(cursorKey, textOffset = 0, topKey = null) {
+            const cursor = cursorKey ? findTarget(cursorKey) : null;
+            if (cursor) {
+                placeCursor(cursor, textOffset);
+            }
+            const top = topKey ? findTarget(topKey) : null;
+            if (top) {
+                scrollToTarget(top, true);
+            } else if (cursor) {
+                scrollToTarget(cursor, false);
             }
             reportTop();
         },
