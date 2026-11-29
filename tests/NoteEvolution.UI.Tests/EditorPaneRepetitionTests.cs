@@ -168,12 +168,12 @@ public class EditorPaneRepetitionTests : UiTestContext
     }
 
     [Fact]
-    public async Task SplitView_BothPanesGetTheSameMarks()
+    public async Task SecondViewShown_BothPanesGetTheSameMarks()
     {
         UseEditorPerPane();
         var session = await OpenSessionAsync(_vault);
         await session.RepetitionsIdle();
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var upper = Render<EditorPane>(p => p.Add(e => e.View, State.Views[0]));
         var lower = Render<EditorPane>(p => p.Add(e => e.View, State.Views[1]));
         upper.WaitForAssertion(() => Assert.NotEmpty(Editors[0].Documents));

@@ -15,6 +15,9 @@ public enum NotesTab
     Journal,
     Coverage,
     Repetitions,
+
+    /// <summary>„Buch Zweitansicht“: the editor of the second book view (<see cref="AppState.SecondView"/>).</summary>
+    SecondView,
 }
 
 /// <summary>
@@ -58,6 +61,9 @@ public sealed class AppState
 
     private readonly BookView _first = new();
     private BookView? _second;
+
+    /// <summary>The second view was shown before: shown again, it keeps its own place.</summary>
+    private bool _secondShownBefore;
     private BookView _active;
     private VaultSession? _session;
 
@@ -78,45 +84,112 @@ public sealed class AppState
         Views = [_first];
     }
 
-    /// <summary>The book views: one without a split, two with it (the upper and the lower half).</summary>
+    /// <summary>
+    /// The book views shown: the main view, and the second view (<see cref="SecondView"/>) while its tab of the notes
+    /// pane is shown (<see cref="SecondViewShown"/>).
+    /// </summary>
     public IReadOnlyList<BookView> Views { get; private set; }
 
     /// <summary>The view the position members (<see cref="Cursor"/>, <see cref="CurrentSectionKey"/> …) refer to.</summary>
     public BookView ActiveView => _active;
 
-    /// <summary>Whether the book is shown in two halves.</summary>
-    public bool IsSplit => _second is not null;
+    /// <summary>
+    /// The second book view, shown in the tab „Buch Zweitansicht“ of the notes pane (spec 2). It is created once and kept
+    /// while the tab is hidden, with its cursor and its top visible place (<see cref="BookView.TopKey"/>).
+    /// </summary>
+    public BookView SecondView => _second ??= new BookView { CurrentSectionKey = _active.CurrentSectionKey };
+
+    /// <summary>Whether the second view is shown (its tab is open), so it belongs to <see cref="Views"/>.</summary>
+    public bool SecondViewShown { get; private set; }
+
+    /// <summary>Every view there is, also the second one while it is hidden (a book switch resets it as well).</summary>
+    private IEnumerable<BookView> AllViews => _second is null || SecondViewShown ? Views : [.. Views, _second];
 
     /// <summary>
-    /// Shows the book in two halves or in one. A new second view starts at the active view's section, without a cursor,
-    /// and asks its editor to reveal that section. Unsplitting while the second view is active makes the first one
-    /// active, with its own place (the cursor dwell restarts for it). Raises <see cref="Notify"/>. The caller saves the
-    /// second editor's pending text before unsplitting.
+    /// Shows or hides the second view (its tab of the notes pane appears or goes); raises <see cref="Notify"/>. Shown the
+    /// first time, it starts at the active view's place (its top visible element, else its section), revealed without
+    /// taking the focus; shown again, at its own place: its cursor where it was and its top visible element at the top
+    /// (<see cref="BookView.RequestRestore"/>; only its section, revealed, if it has neither). Hiding first saves the second editor's pending text (an exception from that
+    /// propagates and nothing changes); if the editor still holds text it could not save, the view stays shown, so the
+    /// text is not lost. Otherwise it leaves <see cref="Views"/> and the main view becomes active, with its own place.
     /// </summary>
-    public void SetSplit(bool split)
+    public async Task ShowSecondViewAsync(bool shown)
     {
-        if (split != IsSplit)
+        if (shown == SecondViewShown)
         {
-            if (split)
+            return;
+        }
+
+        if (shown)
+        {
+            var second = SecondView;
+            if (_secondShownBefore && (second.Cursor is not null || second.TopKey is not null))
             {
-                _second = new BookView { CurrentSectionKey = _active.CurrentSectionKey };
-                // Shown at that section, while the focus stays in the active half.
-                _second.RequestReveal(_second.CurrentSectionKey, 0, focus: false);
-                Views = [_first, _second];
+                // Its cursor and its scroll position stay (spec 2): the cursor where it was, the top element on top.
+                second.RequestRestore();
             }
             else
             {
-                var wasActive = ReferenceEquals(_active, _second);
-                _second = null;
-                Views = [_first];
-                _active = _first;
-                _session?.SetFocus(_currentBook, _active.CurrentSectionKey);
-                if (wasActive)
+                Guid place;
+                if (_secondShownBefore)
                 {
-                    // A dwell started in the removed half must not record its position.
-                    StartDwell();
+                    place = second.CurrentSectionKey;
                 }
+                else
+                {
+                    second.CurrentSectionKey = _active.CurrentSectionKey;
+                    place = _active.TopKey ?? _active.CurrentSectionKey;
+                    _secondShownBefore = true;
+                }
+
+                // Shown at that place, while the focus stays where it is.
+                second.RequestReveal(place, 0, focus: false);
             }
+            SecondViewShown = true;
+            Views = [_first, second];
+            Notify();
+            return;
+        }
+
+        if (SecondView.FlushEditor is { } flush)
+        {
+            await flush();
+        }
+
+        if (!SecondViewShown)
+        {
+            return;
+        }
+
+        if (SecondView.HasUnsavedEditorText?.Invoke() == true)
+        {
+            Notify();
+            return;
+        }
+
+        HideSecondView();
+    }
+
+    /// <summary>
+    /// Hides the second view without saving its editor first: for its tab going away anyway (the notes pane closed with
+    /// the vault or the window), whose editor saves its text when it is disposed. The main view becomes active.
+    /// </summary>
+    public void HideSecondView()
+    {
+        if (!SecondViewShown)
+        {
+            return;
+        }
+
+        var wasActive = ReferenceEquals(_active, _second);
+        SecondViewShown = false;
+        Views = [_first];
+        _active = _first;
+        _session?.SetFocus(_currentBook, _active.CurrentSectionKey);
+        if (wasActive)
+        {
+            // A dwell started in the hidden view must not record its position.
+            StartDwell();
         }
 
         Notify();
@@ -126,9 +199,9 @@ public sealed class AppState
     /// Makes <paramref name="view"/> the active one, after the previous active view's editor saved its pending text (an
     /// exception from that propagates and nothing changes); nothing happens if it is active already or was removed
     /// meanwhile. If that editor still holds text it could not save (<see cref="BookView.HasFailedEditorText"/>), the
-    /// previous view stays active: typing in the other half would save a document without that text over it. The cursor
+    /// previous view stays active: typing in the other view would save a document without that text over it. The cursor
     /// dwell restarts for the new view's cursor. Raises <see cref="Notify"/> (also when the switch is refused, so the
-    /// halves show why).
+    /// views show why).
     /// </summary>
     public async Task ActivateAsync(BookView view)
     {
@@ -148,7 +221,7 @@ public sealed class AppState
             await flush();
         }
 
-        // The split may have been switched off while the editor saved.
+        // The second view may have been hidden while the editor saved.
         if (!Views.Contains(view))
         {
             return;
@@ -163,15 +236,15 @@ public sealed class AppState
         _active = view;
         _session?.SetFocus(_currentBook, _active.CurrentSectionKey);
 
-        // A dwell started in the old half must not record a position of the new one.
+        // A dwell started in the old view must not record a position of the new one.
         StartDwell();
         Notify();
     }
 
     /// <summary>
-    /// <see cref="ActivateAsync"/> for the components of a half (its editor, its outline): <c>true</c> if
+    /// <see cref="ActivateAsync"/> for the components of a view (its editor, its outline): <c>true</c> if
     /// <paramref name="view"/> is the active view afterwards (at once if it is already); <c>false</c> if it no longer
-    /// belongs to <see cref="Views"/> (the split was switched off), was removed while the previous editor saved, or that
+    /// belongs to <see cref="Views"/> (the second view was hidden), was removed while the previous editor saved, or that
     /// save failed (an exception is logged to <paramref name="logger"/>; nothing changes, also while the previous editor
     /// still holds text it could not save).
     /// </summary>
@@ -213,7 +286,7 @@ public sealed class AppState
         {
             if (!ReferenceEquals(value, _session))
             {
-                foreach (var view in Views)
+                foreach (var view in AllViews)
                 {
                     view.RangeLevel = 0;
                 }
@@ -253,12 +326,16 @@ public sealed class AppState
 
             if (other || _sessionChanged)
             {
-                foreach (var view in Views.Where(v => !ReferenceEquals(v, _active)))
+                foreach (var view in AllViews.Where(v => !ReferenceEquals(v, _active)))
                 {
                     view.CurrentSectionKey = value?.Root.Key ?? Guid.Empty;
                     view.Cursor = null;
                     view.RangeLevel = 0;
+                    view.TopKey = null;
                 }
+
+                // A new book is a fresh start: the second view, shown next, opens where the main view stands.
+                _secondShownBefore = false;
             }
 
             _sessionChanged = false;
@@ -1110,7 +1187,7 @@ public sealed class AppState
         var books = Session?.Vault.Books ?? [];
         var book = CurrentBook is null ? null : Session?.Vault.FindBook(CurrentBook.LinkName);
         CurrentBook = book ?? books.FirstOrDefault();
-        foreach (var view in Views)
+        foreach (var view in AllViews)
         {
             if (CurrentBook?.FindNode(view.CurrentSectionKey) is not null)
             {
@@ -1127,6 +1204,7 @@ public sealed class AppState
             {
                 view.CurrentSectionKey = root;
                 view.Cursor = null;
+                view.TopKey = null;
             }
         }
     }

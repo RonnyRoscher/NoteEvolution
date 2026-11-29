@@ -93,6 +93,12 @@ public enum SectionCommand
     /// does (<see cref="State.ManuscriptCommands.OutdentAsync"/>).
     /// </summary>
     OutdentDetail,
+
+    /// <summary>
+    /// Backspace at the start of a text block's own text: joins it with the text block before it as „Zusammenfügen“
+    /// does for those two (<see cref="State.ManuscriptCommands.RunAsync"/>).
+    /// </summary>
+    JoinPrevious,
 }
 
 /// <summary>The picture of an image node.</summary>
@@ -112,6 +118,13 @@ public interface IEditorCallbacks
 
     /// <summary>The user typed (at most about once a second, without the document).</summary>
     Task OnTyping() => Task.CompletedTask;
+
+    /// <summary>
+    /// Another element is now the top visible one (the breadcrumbs, spec 4): <paramref name="elementKey"/> is the key of
+    /// the first heading or text block not scrolled above the pane's visible top, <c>null</c> for none (an empty or
+    /// hidden document). Reported at most once per frame while scrolling, and after each document load and reveal.
+    /// </summary>
+    Task OnTopBlockChanged(Guid? elementKey) => Task.CompletedTask;
 
     /// <summary>The cursor moved to another element or offset; <c>null</c> when it is in no element.</summary>
     Task OnCursorChanged(CursorInfo? cursor);
@@ -217,6 +230,14 @@ public interface IEditorInterop : IAsyncDisposable
     /// <see cref="Guid.Empty"/> is the start of the book. An element the editor does not show is ignored.
     /// </summary>
     Task RevealAsync(Guid elementKey, int offset = 0, bool focus = true);
+
+    /// <summary>
+    /// Shows the book again at a view's place (the second view's tab opened again, spec 2): the cursor goes back to the
+    /// element <paramref name="cursorKey"/>, <paramref name="offset"/> characters into its text, without scrolling to it
+    /// and without the focus; the element <paramref name="topKey"/> is scrolled to the top of the visible area. Without
+    /// <paramref name="topKey"/> the cursor's element is scrolled into view if it is not; unknown elements are ignored.
+    /// </summary>
+    Task RestorePlaceAsync(Guid? cursorKey, int offset, Guid? topKey);
 
     /// <summary>Splits the text block at the cursor in two, as Ctrl+Enter does, and gives the editor the focus back.</summary>
     Task SplitAtCursorAsync();

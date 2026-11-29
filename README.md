@@ -70,34 +70,43 @@ die Abdeckung ein und aus. Der Schieber zwischen Liste und Gliederung stellt die
 Liste lässt sich mit ▾/▸ einklappen. Höhe und Klappzustand bleiben nach einem Neustart erhalten. Ganz oben in der
 Gliederung steht der Titel des Buchs mit der Wortzahl des ganzen Buchs; ein Klick springt an den Anfang.
 
-**Geteilte Ansicht:** Der Knopf „⇅“ links neben ◀ (oder Strg+Alt+S) zeigt das Buch in zwei Hälften übereinander, jede mit
-eigener Gliederung und eigenem Editor, so lässt sich an zwei Stellen des Buchs zugleich arbeiten. Ein Klick in eine
-Hälfte macht sie zur aktiven (schmaler Akzentstrich oben); nur sie hat die Abschnittsleiste, und Sprünge (Zuletzt
-geändert, ◀ ▶, Quellen) landen in ihr. Der Schieber dazwischen stellt das Verhältnis ein (ziehen oder Pfeil hoch/runter,
-20 bis 80 %). Der Einklapp-Knopf der Gliederung gilt für beide Hälften. Teilung und Verhältnis bleiben nach einem
-Neustart erhalten.
+**Buch Zweitansicht:** Der letzte Tab rechts („Buch Zweitansicht“) zeigt das Buch ein zweites Mal, voll bearbeitbar,
+mit eigenem Cursor, eigener Stelle, Brotkrumen, Abschnittsleiste und denselben Markierungen wie die Hauptansicht; so
+lässt sich an zwei Stellen des Buchs zugleich arbeiten. Beim ersten Öffnen steht sie dort, wo die Hauptansicht gerade
+steht; wechselt man den Tab und kommt zurück, steht sie wieder an ihrer Stelle (Cursor und Scrollposition bleiben). Die
+Ansicht, in die zuletzt geklickt oder getippt wurde, ist die aktive (schmaler Akzentstrich über ihren Brotkrumen); nur
+sie hat die Abschnittsleiste, die Gliederung links zeigt ihren Abschnitt, und „Rückgängig“ sowie Sprünge aus der
+Gliederung, „Zuletzt geändert“, ◀ ▶ und den Brotkrumen wirken in ihr. Was einen anderen Tab braucht (Notizen
+übernehmen, Suche, Wiederholungen, eine Quelle öffnen, ein Klick auf einen Abdeckungsbalken), schließt die
+Zweitansicht und wirkt in der Hauptansicht. Wer den Tab verlässt oder den rechten Bereich einklappt,
+speichert zuerst den Text der Zweitansicht; konnte er nicht gespeichert werden, bleibt der Tab offen. Danach ist die
+Hauptansicht wieder aktiv. Die Breite stellt der Trenner zwischen Mitte und rechtem Bereich ein. (Die frühere geteilte
+Ansicht mit „⇅“ und Strg+Alt+S gibt es nicht mehr; ihre Einstellungen werden beim Laden übergangen.)
 
-Zwischen den Hälften lässt sich verschieben: Ein Kapitel aus der einen Gliederung lässt sich in der anderen ablegen
-(auf, vor oder hinter einem Kapitel), mit allen Unterkapiteln und Texten. Ganze Textblöcke, am farbigen Balken links
-gepackt, wandern samt Unterpunkten in den Editor der anderen Hälfte (hinter den Block, über dem sie losgelassen
-werden) oder auf eine Überschrift ihrer Gliederung (ans Ende ihres Textes). Die Blöcke behalten `id::`, Quellen und
-Datum, die Notizen bleiben unberührt; „Rückgängig“ in der Kopfzeile nimmt das Verschieben zurück. Mit der Maus
-markierter Text innerhalb eines Blocks wird nicht in die andere Hälfte verschoben. Wie die ganze Markierung wandert,
+**Brotkrumen:** Oben in der Hauptansicht, in der Buch Zweitansicht und im Leser des Tabs „Wiederholungen“ steht eine
+Leiste mit dem Überschriftenpfad der obersten sichtbaren Stelle („Vorspann“, „Anhang › …“). Ein Klick auf einen Teil
+springt in dieser Ansicht zu der Überschrift; im Leser scrollt er nur und ändert den Treffer nicht. Lange Pfade zeigen
+die letzten vier Teile mit „…“ davor, der ganze Pfad steht im Tooltip.
+
+Zwischen den beiden Ansichten lässt sich verschieben: Ganze Textblöcke, am farbigen Balken links gepackt, wandern samt
+Unterpunkten in den Editor der anderen Ansicht (hinter den Block, über dem sie losgelassen werden) oder auf eine
+Überschrift der Gliederung (ans Ende ihres Textes). Die Blöcke behalten `id::`, Quellen und Datum, die Notizen bleiben
+unberührt; „Rückgängig“ in der Kopfzeile nimmt das Verschieben zurück. Mit der Maus markierter Text innerhalb eines
+Blocks wird nicht in die andere Ansicht verschoben. Wie die ganze Markierung wandert,
 steht im nächsten Absatz.
 
 **Markierung verschieben:** Vorn in der Leiste unter der Markierung steht der Griff „⠿“ (Tooltip „Markierten Bereich
 verschieben“). Wer daran zieht, verschiebt, was markiert ist: eine Überschrift mit ihrem ganzen Abschnitt, einen
 Textblock mit seinen Unterpunkten, einen Unterpunkt mit allen tieferen Unterpunkten. Das gilt auch, wenn die
 Markierung mit ▼ auf das Element allein verkleinert ist. Ablegen lässt es sich im selben Editor, im Editor der anderen
-Hälfte und auf der Gliederung beider Hälften; danach ist der verschobene Bereich in der Hälfte markiert, in der er
-abgelegt wurde. Über dem Editor zeigt sich beim Ziehen nur die übliche Einfügemarke; wohin der Bereich kommt,
+Ansicht und auf der Gliederung; danach ist der verschobene Bereich in der Ansicht markiert, in der er abgelegt wurde. Über dem Editor zeigt sich beim Ziehen nur die übliche Einfügemarke; wohin der Bereich kommt,
 entscheidet das Element unter dem Mauszeiger (nach den Regeln unten). Die Gliederung zeigt die Ablagestelle wie beim
 Ziehen von Abschnitten und Textblöcken. Ausgegraut ist der Griff bei einem offenen Konflikt, im gesperrten Editor, im Anhang und wenn der ganze
 Vorspann oder das ganze Buch markiert ist.
 
 **Beim Ziehen:** Solange etwas gezogen wird (Griff, Textblock am farbigen Balken, Notizkarte), scrollt der Editor,
 wenn der Mauszeiger in den oberen oder unteren 60 px seines sichtbaren Bereichs steht, umso schneller, je näher am
-Rand. In der geteilten Ansicht scrollt die Hälfte, über der der Zeiger steht. Ebenso scrollt der Baum der Gliederung,
+Rand. Bei offener Zweitansicht scrollt die Ansicht, über der der Zeiger steht. Ebenso scrollt der Baum der Gliederung,
 wenn der Zeiger an seinem oberen oder unteren Rand steht. Die Leiste unter der Markierung ist
 währenddessen blass und lässt die Maus durch: Ein Ablegen landet immer im Text darunter. In einer sehr schmalen Spalte,
 in der die umgebrochene Leiste höher wäre als der Editor, beginnt sie nie oberhalb des Editors; ihr unterer Teil ist
@@ -150,6 +159,14 @@ Am unteren Rand der Markierung stehen die Abschnittsknöpfe und die Quellen:
 neuen leeren Textblock auf derselben Ebene dahinter an (wie Strg+Enter dort); Tab macht daraus einen Unterpunkt. Am
 Ende eines Unterpunkts folgt ein Unterpunkt derselben Stufe, am Ende des eigenen Texts eines Blocks mit Unterpunkten
 ein neuer erster Unterpunkt.
+
+**Rücktaste am Anfang eines Textblocks** (am Anfang seines eigenen Texts, ohne Auswahl) verbindet ihn mit dem
+Textblock direkt davor im selben Abschnitt, genau wie „Zusammenfügen“ für diese zwei Blöcke: die Texte werden durch
+eine Leerzeile getrennt, die Unterpunkte wandern mit, die Quellen werden vereinigt, und die `used-in::`-Verweise der
+Notizen zeigen danach auf den vorderen Block, der seinen Status behält. Der Cursor steht an der Nahtstelle; ein
+„Rückgängig: Zusammenfügen“ nimmt es zurück. Ist einer der beiden ein Bildblock oder hat einen ausgeschlossenen
+Status (Relevant, Bemerkung), oder ist ein Konflikt offen, passiert nichts. Steht davor eine Überschrift, und am Anfang
+eines Unterpunkts, wirkt die Rücktaste wie bisher.
 
 **Fett und kursiv:** Die Knöpfe **B** und *I* in der Leiste (wie Strg+B und Strg+I) setzen oder entfernen Fett bzw.
 Kursiv für den markierten Text, auch über mehrere Absätze; ohne Markierung gilt es für das, was als Nächstes getippt
@@ -334,7 +351,9 @@ nächste Hauptpunkt aktiv. Ohne aktiven Block scrollen die Pfeiltasten wie gewoh
 
 Jeder kopierte Block bekommt eine eigene Verknüpfung zu seinem Notizblock: `id::` und `source::` am Textblock oder
 Detail, `used-in::` am Notizblock; auch ein Unterpunkt ist damit einzeln verwendet (✓, „Verwendete ausblenden“), und
-„Rückgängig“ nimmt alle Verknüpfungen der Übernahme zurück.
+„Rückgängig“ nimmt alle Verknüpfungen der Übernahme zurück. „Verwendete ausblenden“ blendet auch einen
+kurzen Eintrag aus (eigener Text unter 10 Wörtern; Verweise, Quellen und Bilder zählen nicht), dessen Unterpunkte
+alle verwendet sind, samt diesen Unterpunkten.
 
 Übernommen wird genau der Bereich, auf eine von drei Arten: **Am Cursor** (in den aktuellen Block an der
 Cursorstelle), **Danach** (neues Element nach dem aktuellen) und **Darunter** (als erstes Unterelement). Bei „ohne
@@ -416,8 +435,8 @@ jedem Speichern und nach jeder übernommenen äußeren Änderung der Datei, hint
 und Sätze noch nicht eingebettet sind, steht hinter den Zahlen ein „…“ und die Statuszeile zeigt den Stand. Ohne
 lokale KI gibt es nur die wörtlichen Paare.
 Im Text sind wörtliche Folgen durchgezogen unterstrichen, auf beiden Seiten (der Tooltip nennt die andere Stelle). Der
-Tab „Wiederholungen“ rechts neben „Abdeckung“ zeigt immer einen Treffer: seinen Ausgangstext (die frühere Stelle) in
-der Buchansicht, in der aktiven Hälfte, die Gegenstelle im Tab in einer Leseansicht des ganzen Buchs. Beide sind
+Tab „Wiederholungen“ (zwischen „Relevant“ und „Suche“) zeigt immer einen Treffer: seinen Ausgangstext (die frühere Stelle) in
+der aktiven Buchansicht, die Gegenstelle im Tab in einer Leseansicht des ganzen Buchs. Beide sind
 hervorgehoben, mit dem, was an ihnen ähnlich ist. Solange der Tab offen ist, sind auch die inhaltlich ähnlichen Sätze
 gepunktet unterstrichen. ‹ und › gehen zum vorigen und nächsten Treffer (erst die wörtlichen, dann die inhaltlichen,
 je nach Stelle im Buch), ⇄ tauscht Ausgangstext und Gegenstelle. „Verweis ▾“ setzt einen Querverweis vom Ausgangstext
@@ -670,8 +689,8 @@ Editor
       Datei richtig eingerückt.
 - [ ] Markierung verschieben am Griff „⠿“ der Leiste (echtes Ziehen in WebView2), je einmal mit einer Überschrift samt
       Abschnitt, einem Textblock mit Unterpunkten und einem Unterpunkt mit tieferen Unterpunkten: im selben Editor, in
-      den Editor der anderen Hälfte und auf eine Überschrift der Gliederung (obere und untere). Die Ablagestelle ist
-      beim Ziehen zu sehen; danach ist der Bereich in der Hälfte markiert, in der er abgelegt wurde, `id::`,
+      den Editor der anderen Ansicht (Buch Zweitansicht) und auf eine Überschrift der Gliederung. Die Ablagestelle ist
+      beim Ziehen zu sehen; danach ist der Bereich in der Ansicht markiert, in der er abgelegt wurde, `id::`,
       `source::` und Datum sind unverändert (ein Unterpunkt auf einer Überschrift wird ein Textblock mit neuen Daten
       und ohne Quellen), „Rückgängig: Bereich verschieben“ stellt die Datei wieder her. Ein Abschnitt mit H6 darin
       in einen Unterabschnitt gezogen: Hinweis „tiefer als Ebene 6“, nichts ändert sich. Der Griff ist im Anhang, bei
@@ -820,16 +839,16 @@ Querverweise und Navigation
       wieder her. Auf einem geordneten Buch: „Die Gliederung ist schon nach Ebenen geordnet.“
 - [ ] ◀ ▶ und Alt+Pfeil links/rechts: nach einigen Sprüngen und Klicks (je ≥ 2 s) zurück und vor, auch über einen
       Buchwechsel; bei offenem Dialog tut Alt+Pfeil nichts.
-- [ ] Geteilte Ansicht: „⇅“ (und Strg+Alt+S, auch im Editor) zeigt zwei Hälften mit je Gliederung und Editor; bei
-      offenem Dialog tut Strg+Alt+S nichts. Der Schieber lässt sich ziehen und mit Pfeil hoch/runter in 5-%-Schritten
-      zwischen 20 und 80 % stellen. Ein Klick in die untere Hälfte macht sie aktiv (Akzentstrich, Abschnittsleiste und
-      „Relevant“ wechseln); Tippen oben, dann sofort unten klicken: nichts geht verloren. Ausschalten, während unten
-      aktiv ist: die obere Hälfte bleibt mit ihrer Stelle. Neustart behält Teilung und Verhältnis.
-- [ ] Geteilte Ansicht, verschieben: ein Kapitel aus der oberen Gliederung auf ein Kapitel der unteren ziehen; einen
-      Textblock mit Unterpunkten am Balken aus dem oberen in den unteren Editor ziehen (beide Hälften zeigen danach den
-      neuen Stand, `source::`/`used-in::` unverändert, „Rückgängig“ holt ihn zurück); einen Textblock auf eine
-      Überschrift der anderen Gliederung ziehen (landet am Ende ihres Textes). Mit der Maus markierten Text
-      hinüberziehen: nichts passiert.
+- [ ] Buch Zweitansicht: die Tabs stehen in der Reihenfolge Journal, Relevant, Wiederholungen, Suche, Abdeckung, Buch
+      Zweitansicht. Der Tab zeigt das Buch an der Stelle der Hauptansicht, ohne ihr den Fokus zu nehmen; kein „⇅“ mehr
+      in der Kopfzeile, Strg+Alt+S tut nichts. Ein Klick in die Zweitansicht macht sie aktiv (Akzentstrich,
+      Abschnittsleiste, Gliederung und „Relevant“ wechseln); Tippen in der Hauptansicht, dann sofort in die Zweitansicht
+      klicken: nichts geht verloren. Tab wechseln und zurück: dieselbe Stelle. In der Zweitansicht tippen und sofort den
+      Tab wechseln oder den rechten Bereich einklappen: der Text ist gespeichert, die Hauptansicht ist aktiv.
+- [ ] Buch Zweitansicht, verschieben: einen Textblock mit Unterpunkten am Balken aus der Haupt- in die Zweitansicht
+      ziehen (beide zeigen danach den neuen Stand, `source::`/`used-in::` unverändert, „Rückgängig“ holt ihn zurück);
+      einen Textblock aus der Zweitansicht auf eine Überschrift der Gliederung ziehen (landet am Ende ihres Textes). Mit
+      der Maus markierten Text hinüberziehen: nichts passiert.
 - [ ] PDF: ein Verweis steht als „→ Titel (S. n)“ mit richtiger Seitenzahl; Klick auf Titel und Seitenzahl springt
       im PDF-Betrachter zur Stelle.
 - [ ] Systemanzeige: „App“ entspricht etwa NoteEvolution plus `ollama*.exe` und `llama-server.exe` im Task-Manager

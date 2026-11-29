@@ -85,3 +85,45 @@ test('splitAtCursor splits the text block at the cursor, as Ctrl+Enter does', ()
     api.destroy();
     host.remove();
 });
+
+test('restorePlace puts the cursor back at its offset without the focus and scrolls the top element to the top', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const dotnet = { invokeMethodAsync: () => Promise.resolve() };
+    const api = createEditor(host, dotnet, { barHeight: 0 });
+    api.setDocument(JSON.stringify({
+        type: 'doc',
+        content: [block(A, 'Erster Text', { key: D, text: 'Ein Detail' }), block(B, 'Zweiter Text')],
+    }), false, false);
+    const editor = host.querySelector('.ne-doc').editor;
+    const cursor = () => {
+        const $from = editor.state.selection.$from;
+        return [$from.parent.textContent, $from.parentOffset];
+    };
+    const scrolled = [];
+    window.Element.prototype.scrollIntoView = function (options) {
+        scrolled.push([this.textContent, options?.block]);
+    };
+    try {
+        const outside = document.createElement('input');
+        document.body.appendChild(outside);
+        outside.focus();
+
+        api.restorePlace(D, 4, B);
+        assert.deepEqual(cursor(), ['Ein Detail', 4]);
+        assert.deepEqual(scrolled, [['Zweiter Text', 'start']]);
+        assert.equal(document.activeElement, outside);
+
+        // Unknown keys change nothing.
+        scrolled.length = 0;
+        api.restorePlace('00000000-0000-4000-8000-000000000001', 2, '00000000-0000-4000-8000-000000000002');
+        assert.deepEqual(cursor(), ['Ein Detail', 4]);
+        assert.deepEqual(scrolled, []);
+        outside.remove();
+    } finally {
+        delete window.Element.prototype.scrollIntoView;
+    }
+
+    api.destroy();
+    host.remove();
+});

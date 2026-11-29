@@ -75,7 +75,9 @@ public static class ManuscriptCommands
     /// refused while a conflict is open for one of those notes' pages (R26). Merge goes through the link service as well
     /// (with its own undo action), refused the same way for the note pages of the merged blocks' sources, and refused
     /// with <c>SectionMergeRefused</c> when the link service refuses it (<see cref="MergeRefusedException"/>); it reveals
-    /// the first remaining block. On a text block or detail range Merge merges its details into its text instead
+    /// the first remaining block. JoinPrevious merges the text block at the cursor with the one before it in the same
+    /// way (<see cref="TryJoinPreviousAsync"/>) and reveals the remaining block at the seam. On a text block or detail
+    /// range Merge merges its details into its text instead
     /// (<see cref="ILinkService.MergeDetails"/>, refused the same way for the note pages of the blocks in its subtree)
     /// and reveals the head. Wrap gets a targeted undo (<see cref="WrapUndo"/>) and reveals the new heading. Merge
     /// and Wrap do nothing when saving the editor's text changed the marked range (another head or level, e.g. the
@@ -91,9 +93,19 @@ public static class ManuscriptCommands
     public static async Task<AdoptMessage?> RunAsync(AppState state, SectionCommand command, string undoDescription, ILogger logger)
     {
         Guid? reveal = null;
+        var offset = 0;
         try
         {
-            (var message, reveal) = await TryRunAsync(state, command, undoDescription, logger);
+            AdoptMessage? message;
+            if (command == SectionCommand.JoinPrevious)
+            {
+                (message, reveal, offset) = await TryJoinPreviousAsync(state, logger);
+            }
+            else
+            {
+                (message, reveal) = await TryRunAsync(state, command, undoDescription, logger);
+            }
+
             return message;
         }
         finally
@@ -102,7 +114,7 @@ public static class ManuscriptCommands
             state.RefreshBook();
             if (reveal is { } key)
             {
-                state.RevealElement(key);
+                state.RevealElement(key, offset);
             }
 
             state.Notify();
@@ -1119,6 +1131,70 @@ public static class ManuscriptCommands
         state.NotifyNotesChanged();
     }
 
+    /// <summary>
+    /// <see cref="SectionCommand.JoinPrevious"/> on the text block at the cursor: after the editor saved its text, it is
+    /// merged with the text block before it (<see cref="PreviousToJoin"/>) as „Zusammenfügen“ merges a group of two
+    /// (<see cref="Merge"/>); nothing happens when that does not apply (any more).
+    /// </summary>
+    /// <returns>
+    /// The message; the remaining block to reveal (none if nothing was merged) and the offset there where the joined
+    /// text starts, as the editor shows it.
+    /// </returns>
+    private static async Task<(AdoptMessage? Message, Guid? Reveal, int Offset)> TryJoinPreviousAsync(AppState state, ILogger logger)
+    {
+        var (message, session, book) = await PrepareAsync(state, logger);
+        if (session is null || book is null
+            || TargetOf(state, book, SectionCommand.JoinPrevious) is not { } element
+            || !Fits(book, element, SectionCommand.JoinPrevious))
+        {
+            return (message, null, 0);
+        }
+
+        var previous = PreviousToJoin(book, element)!;
+        // The texts are joined by a blank line (two line breaks in the editor); a blank first text is left out.
+        var seam = string.IsNullOrWhiteSpace(previous.Block.Content) ? 0 : ManuscriptEditor.ShownLength(book, previous.Key) + 2;
+        var (merged, reveal) = Merge(session, book, [[previous.Key, element.Key]], logger);
+        return (merged, reveal, reveal is null ? 0 : seam);
+    }
+
+    /// <summary>
+    /// The text block <see cref="SectionCommand.JoinPrevious"/> joins the text block <paramref name="element"/> with:
+    /// the one right before it among its heading's own text blocks (no heading in between); <c>null</c> if there is
+    /// none, if <paramref name="element"/> is no text block, or if either of the two is an image block or has an
+    /// excluded status (<see cref="BlockStatuses.IsExcluded"/>).
+    /// </summary>
+    private static TextBlock? PreviousToJoin(Book book, BookElement element)
+    {
+        if (element.Kind != ElementKind.TextBlock || book.FindTextBlock(element.Key) is not { } textBlock)
+        {
+            return null;
+        }
+
+        var items = textBlock.Section.Items;
+        var index = items.ToList().IndexOf(textBlock);
+        return index > 0 && items[index - 1] is TextBlock previous && Joinable(previous) && Joinable(textBlock) ? previous : null;
+
+        static bool Joinable(TextBlock block) => !BlockStatuses.IsExcluded(block.Status) && !IsImageBlock(block.Text);
+    }
+
+    /// <summary>Whether <paramref name="text"/> has images and nothing else.</summary>
+    private static bool IsImageBlock(string text)
+    {
+        var images = BlockImages.Find(text);
+        if (images.Count == 0)
+        {
+            return false;
+        }
+
+        var rest = text;
+        foreach (var image in images.Reverse())
+        {
+            rest = rest.Remove(image.Start, image.Length);
+        }
+
+        return string.IsNullOrWhiteSpace(rest);
+    }
+
     private static async Task<(AdoptMessage? Message, Guid? Reveal)> TryRunAsync(
         AppState state, SectionCommand command, string undoDescription, ILogger logger)
     {
@@ -1643,7 +1719,8 @@ public static class ManuscriptCommands
     /// block or a whole section the user may not see as the cursor's place); <c>null</c> if there is none.
     /// </summary>
     private static BookElement? TargetOf(AppState state, Book book, SectionCommand command) =>
-        command is not (SectionCommand.Delete or SectionCommand.ToggleRemark or SectionCommand.Split) ? state.CurrentElement
+        command is not (SectionCommand.Delete or SectionCommand.ToggleRemark or SectionCommand.Split or SectionCommand.JoinPrevious)
+            ? state.CurrentElement
         : state.Cursor is { } cursor ? BookElements.Find(book, cursor.Key)
         : null;
 
@@ -1675,6 +1752,7 @@ public static class ManuscriptCommands
                 element.Kind != ElementKind.Heading,
             SectionCommand.InsertSubheadingAfter => element.Kind != ElementKind.Heading
                 && BookElements.TextBlockOf(book, element)?.Section.Level < OutlineEditor.MaxLevel,
+            SectionCommand.JoinPrevious => PreviousToJoin(book, element) is not null,
             _ => false,
         };
 

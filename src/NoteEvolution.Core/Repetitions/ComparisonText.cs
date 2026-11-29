@@ -67,6 +67,18 @@ public static class ComparisonText
         return (compared.Key, from, compared.Shown[start + length] - from);
     }
 
+    /// <summary>
+    /// The number of words of <paramref name="content"/> as they are compared: letter/digit runs of the visible text,
+    /// without emphasis markers, references, source citations and images.
+    /// </summary>
+    public static int WordCount(string content)
+    {
+        var plain = string.Concat(InlineMarkdown.Parse(Visible(content).Text).Select(run => run.Text));
+        var words = new List<ComparedWord>();
+        AddWords(words, 0, plain);
+        return words.Count;
+    }
+
     private static ComparedParagraph Paragraph(Guid key, int depth, VisibleText visible)
     {
         var runs = InlineMarkdown.Parse(visible.Text);

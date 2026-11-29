@@ -1047,6 +1047,20 @@ function selectedParagraph(state) {
 /** Tab in a text block's own text (its first paragraph): the block goes into the one before it (Einordnen spec 4). */
 const inBlockText = state => selectedParagraph(state)?.[0] === 0;
 
+/**
+ * Backspace with an empty selection at the start of a text block's own text (its first paragraph) right after another
+ * text block: C# joins the two as „Zusammenfügen“ does (Zweitansicht spec 5).
+ */
+const atTextStartAfterTextBlock = state => {
+    const { selection } = state;
+    const { $from } = selection;
+    if (!selection.empty || $from.parentOffset !== 0 || selectedParagraph(state)?.[0] !== 0) {
+        return false;
+    }
+    const index = $from.index(0);
+    return index > 0 && state.doc.child(index - 1).type.name === 'textBlock';
+};
+
 /** Shift+Tab in a sub-point of level 1: it becomes a text block of its own (Einordnen spec 4). */
 const inFirstLevel = state => {
     const at = selectedParagraph(state);
@@ -1057,7 +1071,8 @@ const inFirstLevel = state => {
  * The editing shortcuts. The structure commands (spec 3), the range steps (Alt+Up / Alt+Down) and toggling a remark
  * (Ctrl+Shift+N) run in C#: their shortcuts call options.onSectionCommand with the SectionCommand member name. Tab
  * and Shift+Tab move sub-points here, but a heading, a text block's own text (IndentText) and a sub-point of level 1
- * leaving its block (OutdentDetail) in C#.
+ * leaving its block (OutdentDetail) in C#. Backspace at the start of a heading (RemoveHeading) and at the start of a
+ * text block's own text after a text block (JoinPrevious) runs in C# as well.
  */
 const Keys = Extension.create({
     name: 'noteEvolutionKeys',
@@ -1088,6 +1103,10 @@ const Keys = Extension.create({
                 }
                 if (selection.empty && selection.$from.parentOffset === 0 && inHeading(state)) {
                     return section('RemoveHeading')();
+                }
+                // Handled here even when C# refuses the join: ProseMirror's own join would make the text a sub-point.
+                if (atTextStartAfterTextBlock(state)) {
+                    return section('JoinPrevious')();
                 }
                 return deleteReference(state, view.dispatch, false);
             },
@@ -1693,7 +1712,9 @@ function dropElement(view, event) {
  * ReferenceClicked(id), NoteDropped(afterKey, elementKey) (a drop from outside the editors: a note card or the marked range, see dropTarget and dropElement), BlocksDragStarted(keysJson), BlocksDragEnded(), BlocksDropped(keysJson, afterKey) (text blocks dragged from the other editor), UndoRequested() (Ctrl+Z with nothing to undo in the editor), PersonClicked(id), SourceClicked(id), CitationEdit(id, key, offset),
  * LoadImage(path) (returns a Promise of { src, error }: a data URL of the picture, or the text to show instead),
  * ImageEdit(key, offset) (a double click on an image, key and offset of the image's text as CitationEdit has them), ImagePasted(base64, mime) (an image in the clipboard; the paste changes nothing in the document) and
- * GlossaryClicked(entryKey), Typing() (the user typed; at most once per options.typingInterval ms, default 1000).
+ * GlossaryClicked(entryKey), Typing() (the user typed; at most once per options.typingInterval ms, default 1000),
+ * TopBlockChanged(key) (the key of the top visible heading or text block, null for none; when it changed, at most once
+ * per frame while scrolling, and after setDocument, also unchanged, and reveal).
  * DocumentChanged is sent lazily: options.changeDelay ms (default 400) after the last change, or at once with 0; C# takes an
  * unsent change before it saves with takePendingDocument(). options.citeClickDelay is how long a click on a citation waits for a double click (ms). options.barHeight is the height of the section bar C# shows at the marking box's bottom
  * (.ne-section-bar in the .ne-editor-pane) until the bar can be measured; the bar may wrap into more lines, so its
@@ -1718,6 +1739,54 @@ export function createEditor(host, dotnet, options = {}) {
     let glossaryMarks = [];
     // The repetition marks set by setRepetitionMarks; kept for every later document.
     let repetitionMarks = [];
+
+    /**
+     * Where the element with the key is in the document (null: the start of the book): its node position, the position
+     * its text starts at and the size of that text; null if the document has no such element.
+     */
+    const findTarget = key => {
+        const doc = editor.state.doc;
+        let target = key ? null : { pos: 0, at: TextSelection.atStart(doc).from, size: 0 };
+        doc.forEach((node, offset) => {
+            if (target) {
+                return;
+            }
+            if (node.attrs.key === key) {
+                // A heading's title starts inside it, a text block's text inside its first paragraph.
+                const heading = node.type.name === 'heading';
+                target = { pos: offset, at: offset + (heading ? 1 : 2), size: (heading ? node : node.firstChild).content.size };
+            } else if (node.type.name === 'textBlock') {
+                node.forEach((para, paraOffset, index) => {
+                    if (!target && index > 0 && para.attrs.key === key) {
+                        target = { pos: offset + 1 + paraOffset, at: offset + 2 + paraOffset, size: para.content.size };
+                    }
+                });
+            }
+        });
+        return target;
+    };
+
+    /** Puts the cursor textOffset characters into the text of a target of findTarget (clamped to it), without scrolling. */
+    const placeCursor = (target, textOffset) => {
+        const at = target.at + Math.max(0, Math.min(textOffset || 0, target.size));
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
+    };
+
+    /**
+     * Scrolls the element of a target of findTarget to the top of the visible area (the pane's scroll-padding-top keeps
+     * it below the breadcrumbs): always with toTop, else only if it is not in view.
+     */
+    const scrollToTarget = (target, toTop) => {
+        const dom = editor.view.nodeDOM(target.pos);
+        if (!(dom instanceof Element)) {
+            return;
+        }
+        const rect = dom.getBoundingClientRect();
+        const area = visibleArea(scrollParent(host));
+        if (toTop || rect.top < area.top + crumbsHeight() || rect.bottom > area.bottom) {
+            dom.scrollIntoView({ block: 'start' });
+        }
+    };
 
     /** Reports the element at the cursor when it, or the offset in it, changed. */
     const reportCursor = state => {
@@ -1766,8 +1835,70 @@ export function createEditor(host, dotnet, options = {}) {
     const scheduleBox = () => {
         boxFrame ||= requestAnimationFrame(reportBox);
     };
-    // Resizing the editor (e.g. the gap below the marking) or the bar (one line or two) moves the box too.
-    const resizes = new ResizeObserver(scheduleBox);
+
+    /**
+     * The height of the breadcrumbs C# shows on top of the scrolling pane (.ne-crumbs in the .ne-editor-pane, sticky):
+     * the text under them is not visible.
+     */
+    const crumbsHeight = () => host.closest('.ne-editor-pane')?.querySelector('.ne-crumbs')?.offsetHeight ?? 0;
+
+    /**
+     * The key of the top visible element: the first top-level node (heading or text block) whose bottom is below the
+     * top of the scrolling pane's visible part (below the breadcrumbs); the last node when all are above it; null for an
+     * empty document or while the editor is hidden. The nodes are in order, so a binary search measures only a few.
+     */
+    const topElementKey = () => {
+        if (host.closest('[hidden]')) {
+            return null;
+        }
+        const view = editor.view;
+        const doc = view.state.doc;
+        const offsets = [];
+        doc.forEach((node, offset) => offsets.push(offset));
+        if (offsets.length === 0) {
+            return null;
+        }
+        const top = visibleArea(scrollParent(host)).top + crumbsHeight();
+        let low = 0;
+        let high = offsets.length - 1;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            const dom = view.nodeDOM(offsets[middle]);
+            if (dom instanceof Element && dom.getBoundingClientRect().bottom > top) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        return doc.child(low).attrs.key ?? null;
+    };
+    // The key last reported as TopBlockChanged; undefined before the first report for the shown document.
+    let lastTop;
+    let topFrame = 0;
+    /** Reports the top visible element (for the breadcrumbs) when it changed. */
+    const reportTop = () => {
+        cancelAnimationFrame(topFrame);
+        topFrame = 0;
+        if (!root.isConnected) {
+            return;
+        }
+        const key = topElementKey();
+        if (key !== lastTop) {
+            lastTop = key;
+            call('TopBlockChanged', key);
+        }
+    };
+    const scheduleTop = () => {
+        topFrame ||= requestAnimationFrame(reportTop);
+    };
+    /** Scrolling, resizing and edits move the marking box and may bring another element to the top. */
+    const schedulePlaces = () => {
+        scheduleBox();
+        scheduleTop();
+    };
+    // Resizing the editor (e.g. the gap below the marking) or the bar (one line or two) moves the box too, and may bring
+    // another element to the top.
+    const resizes = new ResizeObserver(schedulePlaces);
     /**
      * Observes the bar's size and takes its current height. While it is hidden (offsetHeight 0) the last measured
      * height stays, so hiding and showing a two-line bar does not move the text; options.barHeight only counts until
@@ -1789,9 +1920,10 @@ export function createEditor(host, dotnet, options = {}) {
             root.style.setProperty('--bar-height', `${height}px`);
         }
     };
-    // Read by ProseMirror at each scroll into view: the line being typed in or moved to stays above the bar.
-    const scrollThreshold = { top: 0, right: 0, left: 0, get bottom() { return barHeight + 8; } };
-    const scrollMargin = { top: 5, right: 5, left: 5, get bottom() { return barHeight + 8; } };
+    // Read by ProseMirror at each scroll into view: the line being typed in or moved to stays above the section bar
+    // and below the breadcrumbs.
+    const scrollThreshold = { get top() { return crumbsHeight(); }, right: 0, left: 0, get bottom() { return barHeight + 8; } };
+    const scrollMargin = { get top() { return crumbsHeight() + 5; }, right: 5, left: 5, get bottom() { return barHeight + 8; } };
 
     const editor = new Editor({
         element: root,
@@ -1908,7 +2040,7 @@ export function createEditor(host, dotnet, options = {}) {
             call('EditorFocused');
             reportCursor(e.state);
         },
-        onTransaction: scheduleBox,
+        onTransaction: schedulePlaces,
     });
 
     editorViews.add(editor.view);
@@ -1947,9 +2079,10 @@ export function createEditor(host, dotnet, options = {}) {
     }
     installDragHelpers();
 
-    // Scrolling (of any pane; the frame and the 1 px check keep that cheap) and resizing move the box too.
-    document.addEventListener('scroll', scheduleBox, { capture: true, passive: true });
-    window.addEventListener('resize', scheduleBox);
+    // Scrolling (of any pane; the frames and the checks for a change keep that cheap) and resizing move the box too, and
+    // may bring another element to the top.
+    document.addEventListener('scroll', schedulePlaces, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePlaces);
     resizes.observe(root);
 
     return {
@@ -1980,6 +2113,9 @@ export function createEditor(host, dotnet, options = {}) {
                 reportCursor(editor.state);
             }
             scheduleBox();
+            // The top element of a new document is reported even if its key is the same.
+            lastTop = undefined;
+            reportTop();
         },
         /**
          * Puts the cursor at the start of the text of the heading, text block or detail with the key (null: the start
@@ -2005,29 +2141,11 @@ export function createEditor(host, dotnet, options = {}) {
             editor.chain().focus().command(shiftDepth(delta)).run();
         },
         reveal(key, textOffset = 0, focus = true) {
-            const doc = editor.state.doc;
-            let target = key ? null : { pos: 0, at: TextSelection.atStart(doc).from, size: 0 };
-            doc.forEach((node, offset) => {
-                if (target) {
-                    return;
-                }
-                if (node.attrs.key === key) {
-                    // A heading's title starts inside it, a text block's text inside its first paragraph.
-                    const heading = node.type.name === 'heading';
-                    target = { pos: offset, at: offset + (heading ? 1 : 2), size: (heading ? node : node.firstChild).content.size };
-                } else if (node.type.name === 'textBlock') {
-                    node.forEach((para, paraOffset, index) => {
-                        if (!target && index > 0 && para.attrs.key === key) {
-                            target = { pos: offset + 1 + paraOffset, at: offset + 2 + paraOffset, size: para.content.size };
-                        }
-                    });
-                }
-            });
+            const target = findTarget(key);
             if (!target) {
                 return;
             }
-            const at = target.at + Math.max(0, Math.min(textOffset || 0, target.size));
-            editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, at)));
+            placeCursor(target, textOffset);
             // The user types on right there; a text field that has the focus meanwhile (e.g. renaming an outline
             // heading after a double click) keeps it.
             const active = document.activeElement;
@@ -2035,14 +2153,27 @@ export function createEditor(host, dotnet, options = {}) {
                 editor.view.focus();
             }
             // ProseMirror scrolls to the selection only while the editor has the focus, and focus() does not scroll.
-            const dom = editor.view.nodeDOM(target.pos);
-            if (dom instanceof Element) {
-                const rect = dom.getBoundingClientRect();
-                const area = visibleArea(scrollParent(host));
-                if (rect.top < area.top || rect.bottom > area.bottom) {
-                    dom.scrollIntoView({ block: 'start' });
-                }
+            scrollToTarget(target, false);
+            reportTop();
+        },
+        /**
+         * Shows a book view again at its place (spec 2, the second view's tab opened again): the cursor goes back to
+         * the element cursorKey at textOffset (as reveal places it, but without scrolling to it and without the
+         * focus), and the element topKey is scrolled to the top of the visible area, below the breadcrumbs. Without
+         * topKey the cursor's element is scrolled into view if it is not; unknown keys are ignored.
+         */
+        restorePlace(cursorKey, textOffset = 0, topKey = null) {
+            const cursor = cursorKey ? findTarget(cursorKey) : null;
+            if (cursor) {
+                placeCursor(cursor, textOffset);
             }
+            const top = topKey ? findTarget(topKey) : null;
+            if (top) {
+                scrollToTarget(top, true);
+            } else if (cursor) {
+                scrollToTarget(cursor, false);
+            }
+            reportTop();
         },
         /**
          * Marks the nodes of the range: nodes is an array of { key, ownTextOnly } (empty: no marking). The list stays
@@ -2125,9 +2256,10 @@ export function createEditor(host, dotnet, options = {}) {
         destroy() {
             dropUnsentChange();
             cancelAnimationFrame(boxFrame);
+            cancelAnimationFrame(topFrame);
             resizes.disconnect();
-            document.removeEventListener('scroll', scheduleBox, { capture: true });
-            window.removeEventListener('resize', scheduleBox);
+            document.removeEventListener('scroll', schedulePlaces, { capture: true });
+            window.removeEventListener('resize', schedulePlaces);
             editorViews.delete(editor.view);
             editor.destroy();
             root.remove();

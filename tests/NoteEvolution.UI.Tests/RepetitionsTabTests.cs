@@ -133,7 +133,7 @@ public class RepetitionsTabTests : UiTestContext
 
         Assert.Equal(KeyOf("alpha"), State.Views[0].Cursor!.Key);
         Assert.Equal(ReaderId(KeyOf("beta")), ReaderSide(cut));
-        Assert.False(State.IsSplit);
+        Assert.False(State.SecondViewShown);
     }
 
     [Fact]
@@ -414,10 +414,10 @@ public class RepetitionsTabTests : UiTestContext
     }
 
     [Fact]
-    public async Task SplitView_RevealsInTheActiveView()
+    public async Task SecondViewShown_RevealsInTheActiveView()
     {
         await OpenAsync();
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         await State.ActivateAsync(State.Views[1]);
 
         var cut = RenderTab();
@@ -427,7 +427,7 @@ public class RepetitionsTabTests : UiTestContext
 
         cut.Find(".ne-reps-next").Click();
 
-        Assert.True(State.IsSplit);
+        Assert.True(State.SecondViewShown);
         Assert.Same(State.Views[1], State.ActiveView);
         Assert.Equal(KeyOf("gamma"), State.Views[1].Cursor!.Key);
         Assert.Null(State.Views[0].PendingReveal);

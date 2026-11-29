@@ -86,13 +86,14 @@ else
     private ElementReference _scroll;
 
     /// <summary>
-    /// The book view this outline belongs to (one half of a split view): its section is the one marked, and a click makes
-    /// it the active view before it jumps. Without one the first of <see cref="AppState.Views"/>, as before the split.
+    /// The book view this outline belongs to: its section is the one marked, and a click makes it the active view before
+    /// it jumps. Without one the outline follows the active view (<see cref="AppState.ActiveView"/>), as the shell's
+    /// single outline does while the second view's tab is open.
     /// </summary>
     [Parameter] public BookView? View { get; set; }
 
-    /// <summary>The view this outline belongs to: <see cref="View"/>, else the first view.</summary>
-    private BookView MyView => View ?? State.Views[0];
+    /// <summary>The view this outline belongs to: <see cref="View"/>, else the active view.</summary>
+    private BookView MyView => View ?? State.ActiveView;
 
     /// <summary>The section last scrolled into view; the outline scrolls again only when its view's section changes.</summary>
     private Guid? _shownSectionKey;
@@ -215,9 +216,31 @@ else
         return new CoverageBar(100.0 * used / scale, 100.0 * assigned / scale, used + assigned, string.Join(" · ", parts), Empty: false);
     }
 
-    /// <summary>A click on a coverage bar: the same as a click on the title, and the notes pane shows what fits there.</summary>
+    /// <summary>
+    /// A click on a coverage bar: the same as a click on the title, and the notes pane shows what fits there. Showing that
+    /// tab hides the second view, so it is hidden first (its editor saves its text) and the section is selected in the
+    /// main view, which is the active one then; if the second view stays (its text could not be saved), nothing happens.
+    /// </summary>
     internal async Task SelectFromCoverage(OutlineNode node)
     {
+        if (State.SecondViewShown)
+        {
+            try
+            {
+                await State.ShowSecondViewAsync(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Saving the second view's text before showing the Relevant tab failed");
+                return;
+            }
+
+            if (State.SecondViewShown)
+            {
+                return;
+            }
+        }
+
         if (await Select(node))
         {
             State.RequestNotesTab(NotesTab.Relevant);

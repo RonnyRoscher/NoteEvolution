@@ -1,0 +1,17 @@
+@implements IDisposable
+@inject AppState State
+@inject IStringLocalizer<Strings> L
+
+@* The tab „Buch Zweitansicht“ (spec 2): the editor of the second book view (AppState.SecondView), fully editable like
+   the main view, with its own cursor, place, breadcrumbs and section bar. Appearing shows the view (at the main view's
+   place the first time, at its own place later); the notes pane hides it before leaving the tab or collapsing (its
+   editor saves first), and this tab going away otherwise (the vault closed, the window) hides it without that. *@
+<section class="ne-pane ne-editor ne-second-view" aria-label="@L["NotesTabSecondView"]">
+    <EditorPane View="State.SecondView" />
+</section>
+
+@code {
+    protected override async Task OnInitializedAsync() => await State.ShowSecondViewAsync(true);
+
+    public void Dispose() => State.HideSecondView();
+}

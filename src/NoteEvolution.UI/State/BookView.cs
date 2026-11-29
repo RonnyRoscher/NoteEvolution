@@ -4,9 +4,10 @@ using NoteEvolution.UI.Editor;
 namespace NoteEvolution.UI.State;
 
 /// <summary>
-/// One position in a book: the section, the editor cursor, the marked range and the pending reveal of one half of the
-/// (possibly split) book view, plus the callbacks of the editor showing it. <see cref="AppState"/> holds one view, or two
-/// with a split, and forwards its own position members to the active one. A view knows no book: the book is passed in.
+/// One position in a book: the section, the editor cursor, the marked range and the pending reveal of one book view (the
+/// main view in the middle, or the second view in its tab of the notes pane), plus the callbacks of the editor showing
+/// it. <see cref="AppState"/> holds the main view, and the second one while it is shown, and forwards its own position
+/// members to the active one. A view knows no book: the book is passed in.
 /// </summary>
 public sealed class BookView
 {
@@ -43,6 +44,13 @@ public sealed class BookView
     public int RangeLevel { get; set; }
 
     /// <summary>
+    /// The key of the top visible heading or text block as this view's editor last reported it (the breadcrumbs, spec
+    /// 4); <c>null</c> before a report or for none. It stays when the editor goes, so the view can be shown at its place
+    /// again.
+    /// </summary>
+    public Guid? TopKey { get; set; }
+
+    /// <summary>
     /// The element the editor is to scroll to and put the cursor at, until the editor has done so (after its next
     /// document load if the book is still being loaded); <c>null</c> if none.
     /// </summary>
@@ -51,7 +59,7 @@ public sealed class BookView
     /// <summary>Where in the text of <see cref="PendingReveal"/> the cursor goes, in characters as the editor shows them.</summary>
     public int PendingRevealOffset { get; private set; }
 
-    /// <summary>Whether revealing <see cref="PendingReveal"/> gives the editor the focus (not for the new lower half of a split).</summary>
+    /// <summary>Whether revealing <see cref="PendingReveal"/> gives the editor the focus (not for the second view when its tab is opened).</summary>
     public bool PendingRevealFocus { get; private set; } = true;
 
     /// <summary>Saves the editor's pending text, <c>null</c> while no editor is shown for this view.</summary>
@@ -72,7 +80,7 @@ public sealed class BookView
     /// <summary>
     /// Asked on the UI thread at any time: <c>true</c> while the editor holds text of its own whose save failed (pending
     /// for the next try, or left in the book page), not only text waiting for its debounce. While it does, the other
-    /// half of a split view takes no input and does not become active (<see cref="AppState.ActivateAsync"/>), since its
+    /// view shown takes no input and does not become active (<see cref="AppState.ActivateAsync"/>), since its
     /// editor would save a document without that text. <c>null</c> while no editor is shown.
     /// </summary>
     public Func<bool>? HasFailedEditorText { get; set; }
@@ -86,10 +94,37 @@ public sealed class BookView
     /// </summary>
     internal void RequestReveal(Guid elementKey, int offset, bool focus = true)
     {
+        PendingRestore = null;
         PendingReveal = elementKey;
         PendingRevealOffset = offset;
         PendingRevealFocus = focus;
         RevealRequested?.Invoke(elementKey);
+    }
+
+    /// <summary>
+    /// The place the editor is to show the view at again (its cursor and its top visible element, see
+    /// <see cref="RequestRestore"/>), until the editor has done so; <c>null</c> if none. A reveal asked for later replaces it.
+    /// </summary>
+    public (CursorInfo? Cursor, Guid? TopKey)? PendingRestore { get; private set; }
+
+    /// <summary>
+    /// Asks the editor to show the view at its own place again, without the focus: <see cref="Cursor"/> where it was and
+    /// <see cref="TopKey"/> at the top (spec 2, the second view shown again). Clears a pending reveal and raises
+    /// <see cref="RevealRequested"/>.
+    /// </summary>
+    internal void RequestRestore()
+    {
+        PendingReveal = null;
+        PendingRestore = (Cursor, TopKey);
+        RevealRequested?.Invoke(TopKey ?? Cursor?.Key ?? CurrentSectionKey);
+    }
+
+    /// <summary>Returns <see cref="PendingRestore"/> and clears it; called by the editor when it restores the place.</summary>
+    public (CursorInfo? Cursor, Guid? TopKey)? TakePendingRestore()
+    {
+        var pending = PendingRestore;
+        PendingRestore = null;
+        return pending;
     }
 
     /// <summary>Returns <see cref="PendingReveal"/> and clears it; called by the editor when it reveals the element.</summary>

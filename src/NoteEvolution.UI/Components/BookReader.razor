@@ -3,6 +3,7 @@
 @using NoteEvolution.Core.Repetitions
 @using NoteEvolution.UI.Editor
 @using NoteEvolution.UI.State
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 
 @* The whole book read-only (repetitions tab spec 4): headings and text blocks in book order without the appendix. Compared
@@ -10,11 +11,14 @@
    hit is highlighted and scrolled to. Renders again only for a new revision, another hit or the switch, so the tab's other
    changes do not redraw the book; scrolls only for another hit or side, so a new analysis result with the same hit leaves
    the reader where the user scrolled it. *@
-<div class="ne-reader" @ref="_container">
-    @foreach (var item in Book.Root.Items)
-    {
-        @RenderItem(item)
-    }
+<div class="ne-reader-wrap">
+    <ReaderCrumbs @ref="_crumbs" Book="Book" OnPick="PickCrumbAsync" />
+    <div class="ne-reader" @ref="_container">
+        @foreach (var item in Book.Root.Items)
+        {
+            @RenderItem(item)
+        }
+    </div>
 </div>
 
 @code {
@@ -27,6 +31,9 @@
     private bool _scrolled;
     private (RepetitionKind, Guid, Guid)? _scrolledHit;
     private Guid? _scrolledSide;
+    private ReaderCrumbs? _crumbs;
+    private DotNetObjectReference<BookReader>? _self;
+    private bool _watching;
 
     /// <summary>The reader's scrolling element (for the viewport frame of the minimap); valid after the first render.</summary>
     public ElementReference Container => _container;
@@ -65,6 +72,11 @@
         _renderedSide = Side;
         _renderedUnderline = Underline;
 
+        // Registers (again, after a new render of the book) for the top visible element; JS reports it once per frame.
+        _self ??= DotNetObjectReference.Create(this);
+        _watching = true;
+        await JS.InvokeVoidAsync("neLayout.watchTop", _container, _self);
+
         if (_scrolled && Hit == _scrolledHit && Side == _scrolledSide)
         {
             return;
@@ -79,13 +91,44 @@
         }
     }
 
+    /// <summary>Called by the script when the top visible heading or text block of the reader changed.</summary>
+    /// <param name="key">Its key; <c>null</c> or not a key: none.</param>
+    [JSInvokable]
+    public void TopChanged(string? key) => _crumbs?.Show(Guid.TryParse(key, out var parsed) ? parsed : null);
+
+    /// <summary>A breadcrumb was clicked: the reader scrolls to the heading; the hit stays.</summary>
+    private async Task PickCrumbAsync(Crumb crumb)
+    {
+        if (crumb.HeadingKey is { } key)
+        {
+            await JS.InvokeVoidAsync("neLayout.scrollReaderTo", _container, $"ne-reader-{key}");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_watching)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("neLayout.unwatchTop", _container);
+            }
+            catch (Exception e) when (e is JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+            {
+                // The page is gone already: nothing to unregister.
+            }
+        }
+
+        _self?.Dispose();
+    }
+
     private RenderFragment RenderItem(BookItem item) => item switch
     {
         OutlineNode { AppendixKind: not AppendixKind.None } => @<text></text>,
         OutlineNode node => @<text>
             @if (node.Block is not null)
             {
-                <div class="@($"ne-reader-heading ne-reader-h{node.Level}")">@node.Title</div>
+                <div class="@($"ne-reader-heading ne-reader-h{node.Level}")" id="@($"ne-reader-{node.Key}")">@node.Title</div>
             }
             @foreach (var child in node.Items)
             {

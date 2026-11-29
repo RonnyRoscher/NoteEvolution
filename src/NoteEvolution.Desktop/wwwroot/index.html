@@ -147,11 +147,6 @@
                 const element = container ? splitter?.parentElement : splitter?.previousElementSibling;
                 return element ? element.getBoundingClientRect().height : 0;
             },
-            // Called by the divider of the split view (SplitDivider.razor): the top edge of its container.
-            paneTop(splitter) {
-                const element = splitter?.parentElement;
-                return element ? element.getBoundingClientRect().top : 0;
-            },
             // Called by the search for a cross reference target (ReferencePicker.razor): keeps the option with the
             // index in view while the arrow keys move the selection.
             scrollOptionIntoView(list, index) {
@@ -170,6 +165,42 @@
                     container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
                 }
             },
+            // Called by the book reader (BookReader.razor): reports the key of the top visible heading or text block to
+            // dotNetRef.TopChanged, at most once per animation frame and only when it changed. Registering again replaces
+            // the earlier registration of the container.
+            watchTop(container, dotNetRef) {
+                if (!container) { return; }
+                window.neLayout.unwatchTop(container);
+                let frame = 0;
+                let last;
+                const report = () => {
+                    frame = 0;
+                    const top = container.getBoundingClientRect().top;
+                    let key = null;
+                    for (const element of container.querySelectorAll('[id^="ne-reader-"]')) {
+                        if (element.getBoundingClientRect().bottom > top + 1) {
+                            key = element.id.replace(/^ne-reader-/, '');
+                            break;
+                        }
+                    }
+                    if (key !== last) {
+                        last = key;
+                        dotNetRef.invokeMethodAsync('TopChanged', key).catch(() => {});
+                    }
+                };
+                const onScroll = () => { if (!frame) { frame = requestAnimationFrame(report); } };
+                container.addEventListener('scroll', onScroll, { passive: true });
+                container.neWatchTop = { onScroll, cancel: () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } } };
+                onScroll();
+            },
+            unwatchTop(container) {
+                const watch = container?.neWatchTop;
+                if (watch) {
+                    container.removeEventListener('scroll', watch.onScroll);
+                    watch.cancel();
+                    container.neWatchTop = null;
+                }
+            },
         };
 
         // The minimap of the repetitions tab (RepetitionMinimap.razor): its two viewport frames follow the scroll position
@@ -182,7 +213,7 @@
                 const pane = document.querySelector('.ne-editor-pane.active') || panes[0];
                 const host = pane?.querySelector('.ne-editor-host');
                 if (!host) { return null; }
-                // The pane section around the editor scrolls (each half of a split view has its own): walk up first.
+                // The pane section around the editor scrolls (each book view has its own): walk up first.
                 const scrolls = element => {
                     const overflow = getComputedStyle(element).overflowY;
                     return overflow === 'auto' || overflow === 'scroll';
@@ -382,19 +413,6 @@
             }
             window.neNav.header?.invokeMethodAsync('Navigate', e.key === 'ArrowLeft' ? 'back' : 'forward')
                 .catch(() => { });
-        }, true);
-
-        // Ctrl+Alt+S switches the split view on or off, also in the editor. While a modal dialog is open nothing happens.
-        document.addEventListener('keydown', e => {
-            if (!(e.ctrlKey && e.altKey && !e.shiftKey && e.key.toLowerCase() === 's')) {
-                return;
-            }
-
-            e.preventDefault();
-            if (document.querySelector('[aria-modal="true"]')) {
-                return;
-            }
-            window.neNav.header?.invokeMethodAsync('ToggleSplit').catch(() => { });
         }, true);
 
         // Should the start never report back (an error before the shell runs), the app shows itself after 30 s anyway.

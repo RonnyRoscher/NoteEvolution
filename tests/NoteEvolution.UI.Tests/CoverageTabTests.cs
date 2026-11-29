@@ -89,14 +89,14 @@ public class CoverageTabTests : UiTestContext
         [.. cut.FindAll(".ne-coverage-path").Select(e => e.TextContent.Trim())];
 
     [Fact]
-    public async Task Tab_ComesAfterJournal_AndJournalStaysTheDefault()
+    public async Task Tab_ComesBeforeTheSecondView_AndJournalStaysTheDefault()
     {
         await OpenWithModelAsync();
 
         var cut = Render<NotesPane>();
 
         var tabs = cut.FindAll(".ne-tab").Select(t => t.ClassList.First(c => c.StartsWith("ne-tab-"))).ToList();
-        Assert.Equal(["ne-tab-relevant", "ne-tab-search", "ne-tab-journal", "ne-tab-coverage", "ne-tab-repetitions"], tabs);
+        Assert.Equal(["ne-tab-journal", "ne-tab-relevant", "ne-tab-repetitions", "ne-tab-search", "ne-tab-coverage", "ne-tab-second-view"], tabs);
         Assert.Contains("active", cut.Find(".ne-tab-journal").ClassList);
         Assert.Empty(cut.FindAll(".ne-coverage"));
     }
