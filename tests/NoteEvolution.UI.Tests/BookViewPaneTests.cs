@@ -54,7 +54,7 @@ public class BookViewPaneTests : UiTestContext
         UseEditorPerPane();
         await OpenSessionAsync(_vault);
         State.CurrentSectionKey = Section("Eins").Key;
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var upper = Render<EditorPane>(p => p.Add(e => e.View, Upper));
         var lower = Render<EditorPane>(p => p.Add(e => e.View, Lower));
         Assert.Equal(2, Editors.Count);

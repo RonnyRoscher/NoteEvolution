@@ -17,7 +17,7 @@
    last one by reconciling the editor's document into the book page (BookTextSaver). The cursor element sets the
    current section; the editor marks the nodes of the range (AppState.CurrentRange) and the section bar sits at the
    bottom of that marking; revealed elements (outline, jumps) are scrolled to once the editor shows the book. The
-   editor shows its own BookView (one half of a split): its cursor, section, marking and reveals are that view's; the
+   editor shows its own BookView (the main view, or the second one in its tab): its cursor, section, marking and reveals are that view's; the
    editor getting the focus makes it the active view, and only the active view's editor shows the section bar. *@
 <div class="@PaneClass">
     @* The breadcrumbs stay on top of the scrolling text (sticky); without a book they are empty. *@
@@ -129,8 +129,8 @@
     private IReadOnlyList<MarkedNode>? _marked = [];
 
     /// <summary>
-    /// The book view this editor shows (one half of a split view); without one the first of <see cref="AppState.Views"/>,
-    /// so an editor rendered without it behaves as before the split. Taken once, when the editor starts.
+    /// The book view this editor shows (the main view, or the second view in its tab); without one the first of
+    /// <see cref="AppState.Views"/>, the main view. Taken once, when the editor starts.
     /// </summary>
     [Parameter] public BookView? View { get; set; }
 
@@ -140,25 +140,25 @@
     /// <summary>Whether <see cref="MyView"/> is the active view (the one the position members of <see cref="AppState"/> forward to).</summary>
     private bool IsActive => ReferenceEquals(MyView, State.ActiveView);
 
-    /// <summary>The pane is marked <c>active</c> only in a split view, as the half the user works in.</summary>
-    private string PaneClass => State.IsSplit && IsActive ? "ne-editor-pane active" : "ne-editor-pane";
+    /// <summary>The pane is marked <c>active</c> only while the second view is shown, as the view the user works in.</summary>
+    private string PaneClass => State.SecondViewShown && IsActive ? "ne-editor-pane active" : "ne-editor-pane";
 
     /// <summary>
     /// Why the book page cannot be edited now: it is read-only, a conflict for its file is open (R26), or, in the half
-    /// that is not the active one, the other half holds text it could not save (typing here would save a document
+    /// that is not the active one, the other view holds text it could not save (typing here would save a document
     /// without it over it; see <see cref="AppState.ActivateAsync"/>).
     /// </summary>
     private string? ReadOnlyReason => State switch
     {
         { CurrentBook.Page.IsReadOnly: true } => "EditorReadOnly",
         { Session: { } session, CurrentBook.Page: { } page } when session.HasOpenConflict(page.FilePath) => "EditorConflict",
-        _ when OtherHalfHasUnsavedText => "EditorOtherHalfUnsaved",
+        _ when OtherViewHasUnsavedText => "EditorOtherViewUnsaved",
         _ => null,
     };
 
-    /// <summary>In a split view, this half is not the active one and another half's editor holds text whose save failed.</summary>
-    private bool OtherHalfHasUnsavedText =>
-        State.IsSplit && !IsActive
+    /// <summary>While the second view is shown, this view is not the active one and the other view's editor holds text whose save failed.</summary>
+    private bool OtherViewHasUnsavedText =>
+        State.SecondViewShown && !IsActive
         && State.Views.Any(v => !ReferenceEquals(v, MyView) && v.HasFailedEditorText?.Invoke() == true);
 
     protected override void OnInitialized()

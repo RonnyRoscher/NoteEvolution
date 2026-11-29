@@ -14,8 +14,8 @@ using NoteEvolution.UI.State;
 
 namespace NoteEvolution.UI.Tests;
 
-/// <summary>The two halves of a split view stay in step: a save in one shows in the other, and "Relevant" follows the active half.</summary>
-public class SplitSyncTests : UiTestContext
+/// <summary>The main view and the second view (its tab shown) stay in step: a save in one shows in the other, and "Relevant" follows the active view.</summary>
+public class SecondViewSyncTests : UiTestContext
 {
     private readonly TestVault _vault = TestVault.Create(
         ("pages/Buch - Alpha.md",
@@ -74,7 +74,7 @@ public class SplitSyncTests : UiTestContext
         var session = await OpenSessionAsync(_vault);
         configure?.Invoke(session);
         State.CurrentSectionKey = SectionKey("Eins");
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var upper = Render<EditorPane>(p => p.Add(e => e.View, State.Views[0]));
         var lower = Render<EditorPane>(p => p.Add(e => e.View, State.Views[1]));
         upper.WaitForAssertion(() => Assert.NotEmpty(Editors[0].Documents));
@@ -134,7 +134,7 @@ public class SplitSyncTests : UiTestContext
             Assert.False(State.Views[1].HasUnsavedEditorText!());
             Assert.True(Editors[1].Documents.Count > lowerDocuments);
             Assert.True(Editors[1].KeepCursor[^1]);
-            lower.WaitForAssertion(() => Assert.Equal(Text("EditorOtherHalfUnsaved"), lower.Find(".ne-editor-hint").TextContent));
+            lower.WaitForAssertion(() => Assert.Equal(Text("EditorOtherViewUnsaved"), lower.Find(".ne-editor-hint").TextContent));
             Assert.True(lower.Find(".ne-editor-host").HasAttribute("inert"));
             Assert.Empty(upper.FindAll(".ne-editor-hint"));
 
@@ -178,7 +178,7 @@ public class SplitSyncTests : UiTestContext
     }
 
     [Fact]
-    public async Task Split_LowerEditorRevealsTheActiveSection_WithoutTakingTheFocus()
+    public async Task Show_SecondEditorRevealsTheActiveSection_WithoutTakingTheFocus()
     {
         var (_, lower) = await RenderEditorsAsync();
 

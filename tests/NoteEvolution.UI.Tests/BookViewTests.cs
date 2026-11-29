@@ -8,7 +8,7 @@ using NoteEvolution.UI.State;
 
 namespace NoteEvolution.UI.Tests;
 
-/// <summary>The book views behind <see cref="AppState"/>: one without a split, two with it, the position members forwarding to the active one.</summary>
+/// <summary>The book views behind <see cref="AppState"/>: the main view, and the second one while its tab is shown, the position members forwarding to the active one.</summary>
 public class BookViewTests : IDisposable
 {
     private const string BookText =
@@ -47,14 +47,14 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public void Unsplit_OneView_ForwardsAsBefore()
+    public void MainViewAlone_ForwardsAsBefore()
     {
         var cursor = CursorOf("# Eins");
         State.Cursor = cursor;
         State.CurrentSectionKey = cursor.Key;
 
         Assert.Single(State.Views);
-        Assert.False(State.IsSplit);
+        Assert.False(State.SecondViewShown);
         Assert.Same(State.Views[0], State.ActiveView);
         Assert.Equal(cursor, State.Views[0].Cursor);
         Assert.Equal(State.ActiveView.CurrentSectionKey, State.CurrentSectionKey);
@@ -62,16 +62,16 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public void Split_SecondViewStartsAtTheActiveSection_WithoutCursor()
+    public async Task Show_SecondViewStartsAtTheActiveSection_WithoutCursor()
     {
         State.CurrentSectionKey = KeyOf("# Zwei");
         State.Cursor = CursorOf("# Zwei");
         var changed = 0;
         State.Changed += () => changed++;
 
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
 
-        Assert.True(State.IsSplit);
+        Assert.True(State.SecondViewShown);
         Assert.Equal(2, State.Views.Count);
         Assert.Equal(KeyOf("# Zwei"), State.Views[1].CurrentSectionKey);
         Assert.Null(State.Views[1].Cursor);
@@ -86,7 +86,7 @@ public class BookViewTests : IDisposable
         State.CurrentSectionKey = KeyOf("# Eins");
         State.Cursor = CursorOf("# Eins");
         State.RangeLevel = 1;
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
 
         await State.ActivateAsync(State.Views[1]);
         State.CurrentSectionKey = KeyOf("# Zwei");
@@ -103,7 +103,7 @@ public class BookViewTests : IDisposable
     public async Task Activate_FlushesThePreviousViewFirst()
     {
         var log = new List<string>();
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[0].FlushEditor = () =>
         {
             log.Add("flush0");
@@ -121,7 +121,7 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task RevealElement_GoesToTheActiveViewOnly()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         await State.ActivateAsync(State.Views[1]);
         var first = new List<Guid>();
         var second = new List<Guid>();
@@ -142,11 +142,11 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public void OtherBook_ResetsTheInactiveView()
+    public async Task OtherBook_ResetsTheInactiveView()
     {
         State.CurrentSectionKey = KeyOf("# Eins");
         State.Cursor = CursorOf("# Eins");
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[1].Cursor = CursorOf("Text zwei");
         State.Views[1].CurrentSectionKey = KeyOf("# Zwei");
         State.Views[1].RangeLevel = 1;
@@ -172,18 +172,18 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public async Task Unsplit_WhileSecondActive_FirstBecomesActive_KeepsItsPlace()
+    public async Task Hide_WhileSecondActive_MainBecomesActive_KeepsItsPlace()
     {
         State.CurrentSectionKey = KeyOf("# Eins");
         State.Cursor = CursorOf("# Eins");
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         await State.ActivateAsync(State.Views[1]);
         State.CurrentSectionKey = KeyOf("# Zwei");
         State.Cursor = CursorOf("# Zwei");
 
-        State.SetSplit(false);
+        await State.ShowSecondViewAsync(false);
 
-        Assert.False(State.IsSplit);
+        Assert.False(State.SecondViewShown);
         Assert.Single(State.Views);
         Assert.Same(State.Views[0], State.ActiveView);
         Assert.Equal(KeyOf("# Eins"), State.CurrentSectionKey);
@@ -197,7 +197,7 @@ public class BookViewTests : IDisposable
         Assert.Null(State.WarnUnsavedText);
         Assert.Null(State.HasUnsavedEditorText);
 
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var log = new List<string>();
         State.Views[0].FlushEditor = () =>
         {
@@ -250,13 +250,13 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public async Task Activate_WhenTheSplitIsSwitchedOffDuringTheFlush_DoesNotActivateTheRemovedView()
+    public async Task Activate_WhenTheSecondViewIsHiddenDuringTheFlush_DoesNotActivateIt()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var second = State.Views[1];
         State.Views[0].FlushEditor = () =>
         {
-            State.SetSplit(false);
+            State.HideSecondView();
             return Task.CompletedTask;
         };
 
@@ -269,7 +269,7 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task Activate_ThrowingFlush_LeavesTheActiveViewUnchanged()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[0].FlushEditor = () => throw new InvalidOperationException("save failed");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => State.ActivateAsync(State.Views[1]));
@@ -280,7 +280,7 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task TryActivate_ThrowingFlush_ReturnsFalse_LeavesTheActiveViewUnchanged()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[0].FlushEditor = () => throw new InvalidOperationException("save failed");
 
         Assert.False(await State.TryActivateAsync(State.Views[1], NullLogger.Instance));
@@ -291,13 +291,13 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task TryActivate_ActiveView_True_RemovedView_False()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var second = State.Views[1];
         Assert.True(await State.TryActivateAsync(State.Views[0], NullLogger.Instance));
         Assert.True(await State.TryActivateAsync(second, NullLogger.Instance));
         Assert.Same(second, State.ActiveView);
 
-        State.SetSplit(false);
+        await State.ShowSecondViewAsync(false);
 
         Assert.False(await State.TryActivateAsync(second, NullLogger.Instance));
         Assert.Same(State.Views[0], State.ActiveView);
@@ -306,7 +306,7 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task Activate_PreviousEditorStillHoldsUnsavedText_StaysActive_AndNotifies()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var unsaved = true;
         var log = new List<string>();
         State.Views[0].FlushEditor = () =>
@@ -329,12 +329,12 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public async Task Split_LowerViewRevealsTheActiveSection_WithoutTakingTheFocus()
+    public async Task Show_SecondViewRevealsTheActiveSection_WithoutTakingTheFocus()
     {
         State.CurrentSectionKey = KeyOf("# Zwei");
         State.Cursor = CursorOf("Text eins");
 
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
 
         Assert.Equal(KeyOf("# Zwei"), State.Views[1].PendingReveal);
         Assert.Equal(0, State.Views[1].PendingRevealOffset);
@@ -350,17 +350,17 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public async Task Unsplit_WhileSecondActive_RestartsTheDwell_ForTheFirstViewsCursor()
+    public async Task Hide_WhileSecondActive_RestartsTheDwell_ForTheMainViewsCursor()
     {
         State.Cursor = CursorOf("# Eins");
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         await State.ActivateAsync(State.Views[1]);
         State.Cursor = CursorOf("# Zwei");
 
-        State.SetSplit(false);
+        await State.ShowSecondViewAsync(false);
         _time.Advance(NavigationHistory.DwellTime);
 
-        // The dwell recorded "Eins" (the active block now), not "Zwei" of the removed half.
+        // The dwell recorded "Eins" (the active block now), not "Zwei" of the hidden view.
         Assert.False(State.CanGoBack);
         Assert.Equal(KeyOf("# Eins"), State.Position!.ElementKey);
     }
@@ -368,7 +368,7 @@ public class BookViewTests : IDisposable
     [Fact]
     public async Task CombinedFlush_TriesEveryEditor_ThenRethrows()
     {
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var log = new List<string>();
         var first = new InvalidOperationException("oben");
         State.Views[0].FlushEditor = () =>
@@ -406,14 +406,111 @@ public class BookViewTests : IDisposable
     public async Task Activate_RestartsTheDwell_ForTheNewViewsCursor()
     {
         State.Cursor = CursorOf("# Eins");
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[1].Cursor = CursorOf("# Zwei");
 
         await State.ActivateAsync(State.Views[1]);
         _time.Advance(NavigationHistory.DwellTime);
 
-        // The dwell recorded "Zwei" (the active block), not "Eins" of the old half.
+        // The dwell recorded "Zwei" (the active block), not "Eins" of the old view.
         Assert.False(State.CanGoBack);
+    }
+
+    [Fact]
+    public async Task Show_FirstTime_StartsAtTheActiveViewsTopElement()
+    {
+        State.CurrentSectionKey = KeyOf("# Eins");
+        State.ActiveView.TopKey = KeyOf("Text zwei");
+
+        await State.ShowSecondViewAsync(true);
+
+        Assert.True(State.SecondViewShown);
+        Assert.Same(State.SecondView, State.Views[1]);
+        Assert.Equal(KeyOf("# Eins"), State.SecondView.CurrentSectionKey);
+        Assert.Equal(KeyOf("Text zwei"), State.SecondView.PendingReveal);
+        Assert.False(State.SecondView.PendingRevealFocus);
+    }
+
+    [Fact]
+    public async Task HiddenAndShownAgain_KeepsItsView_RevealsItsOwnPlace_WithoutFocus()
+    {
+        await State.ShowSecondViewAsync(true);
+        var second = State.SecondView;
+        second.TakePendingReveal();
+        second.Cursor = CursorOf("Text zwei");
+        second.CurrentSectionKey = KeyOf("# Zwei");
+
+        await State.ShowSecondViewAsync(false);
+
+        Assert.False(State.SecondViewShown);
+        Assert.Single(State.Views);
+        Assert.Same(second, State.SecondView);
+        Assert.Equal(KeyOf("Text zwei"), second.Cursor!.Key);
+
+        // Without a reported top element its cursor is revealed; with one, that element.
+        State.CurrentSectionKey = KeyOf("# Eins");
+        await State.ShowSecondViewAsync(true);
+        Assert.Equal(KeyOf("Text zwei"), second.PendingReveal);
+        Assert.False(second.PendingRevealFocus);
+        Assert.Equal(KeyOf("# Zwei"), second.CurrentSectionKey);
+
+        second.TopKey = KeyOf("# Zwei");
+        await State.ShowSecondViewAsync(false);
+        await State.ShowSecondViewAsync(true);
+        Assert.Equal(KeyOf("# Zwei"), second.PendingReveal);
+        Assert.False(second.PendingRevealFocus);
+    }
+
+    [Fact]
+    public async Task Hide_FlushesItsEditorFirst_StaysShownWhileTheTextCouldNotBeSaved()
+    {
+        await State.ShowSecondViewAsync(true);
+        await State.ActivateAsync(State.SecondView);
+        var unsaved = true;
+        var log = new List<string>();
+        State.SecondView.FlushEditor = () =>
+        {
+            log.Add("flush");
+            return Task.CompletedTask;
+        };
+        State.SecondView.HasUnsavedEditorText = () => unsaved;
+
+        await State.ShowSecondViewAsync(false);
+
+        Assert.Equal(["flush"], log);
+        Assert.True(State.SecondViewShown);
+        Assert.Same(State.SecondView, State.ActiveView);
+
+        unsaved = false;
+        await State.ShowSecondViewAsync(false);
+
+        Assert.False(State.SecondViewShown);
+        Assert.Same(State.Views[0], State.ActiveView);
+
+        // A flush that throws changes nothing either.
+        await State.ShowSecondViewAsync(true);
+        State.SecondView.FlushEditor = () => throw new IOException("locked");
+        await Assert.ThrowsAsync<IOException>(() => State.ShowSecondViewAsync(false));
+        Assert.True(State.SecondViewShown);
+    }
+
+    [Fact]
+    public async Task OtherBook_ResetsTheHiddenSecondView_Too()
+    {
+        await State.ShowSecondViewAsync(true);
+        var second = State.SecondView;
+        second.Cursor = CursorOf("Text zwei");
+        second.CurrentSectionKey = KeyOf("# Zwei");
+        second.TopKey = KeyOf("# Zwei");
+        await State.ShowSecondViewAsync(false);
+
+        var beta = _opened.FindBook("Buch - Beta")!;
+        State.CurrentBook = beta;
+
+        Assert.Equal(beta.Root.Key, second.CurrentSectionKey);
+        Assert.Null(second.Cursor);
+        Assert.Null(second.TopKey);
+        Assert.Single(State.Views);
     }
 }
 
@@ -438,7 +535,7 @@ public class BookViewFocusTests : UiTestContext
         var session = await OpenSessionAsync(_vault);
         var book = State.CurrentBook!;
         var zwei = book.Page.AllBlocks().Single(b => b.Content == "# Zwei").Key;
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[1].CurrentSectionKey = zwei;
 
         await State.ActivateAsync(State.Views[1]);
@@ -454,7 +551,7 @@ public class BookViewFocusTests : UiTestContext
         var book = State.CurrentBook!;
         var zwei = book.Page.AllBlocks().Single(b => b.Content == "# Zwei").Key;
         var text = book.Page.AllBlocks().Single(b => b.Content == "Text zwei").Key;
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         State.Views[1].CurrentSectionKey = zwei;
         State.Views[1].Cursor = new CursorInfo(ElementKind.TextBlock, text, text, 0);
         State.Views[1].RangeLevel = 1;

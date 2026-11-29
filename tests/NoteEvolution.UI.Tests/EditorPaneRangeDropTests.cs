@@ -162,7 +162,7 @@ public class EditorPaneRangeDropTests : UiTestContext
     {
         UseEditorPerPane();
         await OpenSessionAsync(_vault);
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var upper = Render<EditorPane>(p => p.Add(e => e.View, State.Views[0]));
         var lower = Render<EditorPane>(p => p.Add(e => e.View, State.Views[1]));
         upper.WaitForAssertion(() => Assert.NotEmpty(Editors[0].Documents));

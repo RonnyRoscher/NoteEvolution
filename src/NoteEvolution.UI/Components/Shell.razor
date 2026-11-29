@@ -21,7 +21,7 @@
                OnSettings="() => Show(Dialog.Settings)" OnShortcuts="() => Show(Dialog.Shortcuts)" OnHandledWizard="() => Show(Dialog.Handled)" OnDraftWizard="() => ShowDraft(null)"
                OnNormalizeOutline="() => Show(Dialog.Normalize)"
                OnDeletedBlocks="() => Show(Dialog.Deleted)" OnSubPointLinks="() => Show(Dialog.SubPointLinks)"
-               OnConvertPage="ShowDraft" OnToggleSplit="ToggleSplitAsync" />
+               OnConvertPage="ShowDraft" />
 
     @if (_hintVisible)
     {
@@ -36,57 +36,41 @@
     }
 
     <main class="ne-main">
-        @* The book: one half, or two with the split view (each with its own outline and editor). *@
+        @* The book: the outline (of the active view, also when that is the second view in its tab) and the main view's editor. *@
         <div class="ne-book-area" style="@BookAreaStyle">
-            @for (var i = 0; i < Halves.Count; i++)
-            {
-                var view = Halves[i];
-                var first = i == 0;
-                if (!first)
-                {
-                    <SplitDivider @key="@("divider")" Ratio="Settings.SplitRatio" RatioChanged="r => Settings.SplitRatio = r" DragEnded="SaveSettings" />
-                }
-
-                <div @key="view" class="ne-book-half @(Halves.Count > 1 && ReferenceEquals(view, State.ActiveView) ? "active" : null)" style="@HalfStyle(i)">
-                    <section class="ne-pane ne-outline @(Settings.OutlineCollapsed ? "collapsed" : null)" style="@PaneStyle(Settings.OutlineWidth, Settings.OutlineCollapsed)">
-                        @* The pane's title "Gliederung" stands in the outline pane, below the "Zuletzt geändert" list. The collapse button
-                           (once, in the upper half) collapses the outlines of both halves. *@
-                        @if (first)
-                        {
-                            <div class="ne-pane-head">
-                                <button type="button" class="ne-collapse" title="@(Settings.OutlineCollapsed ? L["Expand"] : L["Collapse"])"
-                                        @onclick="ToggleOutline">@(Settings.OutlineCollapsed ? "›" : "‹")</button>
-                            </div>
-                        }
-                        @if (!Settings.OutlineCollapsed)
-                        {
-                            <OutlinePane @key="view" View="view" />
-                        }
-                    </section>
-                    @if (!Settings.OutlineCollapsed)
-                    {
-                        <Splitter Width="Settings.OutlineWidth" WidthChanged="w => Settings.OutlineWidth = w" DragEnded="SaveSettings" />
-                    }
-
-                    <section class="ne-pane ne-editor" aria-label="@L["Editor"]">
-                        @if (_opening)
-                        {
-                            <div class="ne-placeholder">@L["VaultOpening"]</div>
-                        }
-                        else if (State.Session is null)
-                        {
-                            <div class="ne-welcome">
-                                <p>@L["NoVaultOpen"]</p>
-                                <button type="button" class="ne-open-vault" @onclick="PickVaultAsync">@L["OpenVault"]</button>
-                            </div>
-                        }
-                        else
-                        {
-                            <EditorPane @key="view" View="view" />
-                        }
-                    </section>
+            <section class="ne-pane ne-outline @(Settings.OutlineCollapsed ? "collapsed" : null)" style="@PaneStyle(Settings.OutlineWidth, Settings.OutlineCollapsed)">
+                @* The pane's title "Gliederung" stands in the outline pane, below the "Zuletzt geändert" list. *@
+                <div class="ne-pane-head">
+                    <button type="button" class="ne-collapse" title="@(Settings.OutlineCollapsed ? L["Expand"] : L["Collapse"])"
+                            @onclick="ToggleOutline">@(Settings.OutlineCollapsed ? "›" : "‹")</button>
                 </div>
+                @if (!Settings.OutlineCollapsed)
+                {
+                    <OutlinePane View="State.ActiveView" />
+                }
+            </section>
+            @if (!Settings.OutlineCollapsed)
+            {
+                <Splitter Width="Settings.OutlineWidth" WidthChanged="w => Settings.OutlineWidth = w" DragEnded="SaveSettings" />
             }
+
+            <section class="ne-pane ne-editor" aria-label="@L["Editor"]">
+                @if (_opening)
+                {
+                    <div class="ne-placeholder">@L["VaultOpening"]</div>
+                }
+                else if (State.Session is null)
+                {
+                    <div class="ne-welcome">
+                        <p>@L["NoVaultOpen"]</p>
+                        <button type="button" class="ne-open-vault" @onclick="PickVaultAsync">@L["OpenVault"]</button>
+                    </div>
+                }
+                else
+                {
+                    <EditorPane View="State.Views[0]" />
+                }
+            </section>
         </div>
 
         @if (!Settings.NotesCollapsed)
@@ -97,7 +81,7 @@
         <section class="ne-pane ne-notes @(Settings.NotesCollapsed ? "collapsed" : null)" style="@PaneStyle(Settings.NotesWidth, Settings.NotesCollapsed)">
             <div class="ne-pane-head">
                 <button type="button" class="ne-collapse" title="@(Settings.NotesCollapsed ? L["Expand"] : L["Collapse"])"
-                        @onclick="ToggleNotes">@(Settings.NotesCollapsed ? "‹" : "›")</button>
+                        @onclick="ToggleNotesAsync">@(Settings.NotesCollapsed ? "‹" : "›")</button>
                 @if (!Settings.NotesCollapsed)
                 {
                     <span class="ne-pane-title">@L["Notes"]</span>
@@ -508,7 +492,6 @@
 
         // Asks the language-model server in the background; vault sessions start their work once it is ready.
         _ = _language?.RefreshAsync(CancellationToken.None);
-        State.SetSplit(Settings.SplitView);
         State.Changed += OnStateChanged;
         State.AiModelDialogRequested += OnAiModelDialogRequested;
         State.AppendixDialogRequested += OnAppendixDialogRequested;
@@ -579,51 +562,6 @@
     /// would let it shrink below them.
     /// </summary>
     private string BookAreaStyle => $"min-width: {NotesMinPointerX.ToString(CultureInfo.InvariantCulture)}px";
-
-    /// <summary>The views shown as halves: both with the split view, but only the first while no vault is open.</summary>
-    private IReadOnlyList<BookView> Halves => State.Session is null ? State.Views.Take(1).ToList() : State.Views;
-
-    /// <summary>The flex share of half <paramref name="index"/>: the upper half takes the ratio, the lower the rest; none without the split view.</summary>
-    private string? HalfStyle(int index)
-    {
-        if (Halves.Count < 2)
-        {
-            return null;
-        }
-
-        var share = index == 0 ? Settings.SplitRatio : 1 - Settings.SplitRatio;
-        return $"flex: {share.ToString("0.####", CultureInfo.InvariantCulture)} 1 0";
-    }
-
-    /// <summary>
-    /// Switches the split view on or off and remembers it. Switching off first saves the lower editor's pending text,
-    /// because its view goes away (<see cref="AppState.SetSplit"/> saves nothing).
-    /// </summary>
-    private async Task ToggleSplitAsync()
-    {
-        var split = !State.IsSplit;
-        if (!split && State.Views.Count > 1 && State.Views[^1].FlushEditor is { } flush)
-        {
-            try
-            {
-                await flush();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Saving the lower editor's text before unsplitting the book failed");
-            }
-
-            // The save failed: the half stays, so the text it still holds is not lost.
-            if (State.Views.Count > 1 && State.Views[^1].HasUnsavedEditorText?.Invoke() == true)
-            {
-                return;
-            }
-        }
-
-        Settings.SplitView = split;
-        State.SetSplit(split);
-        SaveSettings();
-    }
 
     private static string PaneStyle(double width, bool collapsed) =>
         collapsed ? "" : $"width: {width.ToString(CultureInfo.InvariantCulture)}px";
@@ -747,8 +685,29 @@
         StateHasChanged();
     });
 
-    private void ToggleNotes()
+    /// <summary>
+    /// Collapses or expands the notes pane. Collapsing it while the second view's tab is shown hides that view first (its
+    /// editor saves its text); if the text could not be saved, the pane stays open, so the text is not lost.
+    /// </summary>
+    private async Task ToggleNotesAsync()
     {
+        if (!Settings.NotesCollapsed && State.SecondViewShown)
+        {
+            try
+            {
+                await State.ShowSecondViewAsync(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Saving the second view's text before collapsing the notes pane failed");
+            }
+
+            if (State.SecondViewShown)
+            {
+                return;
+            }
+        }
+
         Settings.NotesCollapsed = !Settings.NotesCollapsed;
         SaveSettings();
     }

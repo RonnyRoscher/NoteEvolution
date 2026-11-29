@@ -223,7 +223,7 @@ public class OutlineRangeDropTests : UiTestContext
     {
         UseEditorPerPane();
         await OpenSessionAsync(_vault);
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var cut = Render<OutlinePane>(p => p.Add(o => o.View, State.Views[1]));
         Assert.Same(State.Views[0], State.ActiveView);
 
@@ -244,7 +244,7 @@ public class OutlineRangeDropTests : UiTestContext
     {
         UseEditorPerPane();
         await OpenSessionAsync(_vault);
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         var upper = Render<EditorPane>(p => p.Add(e => e.View, State.Views[0]));
         var lower = Render<EditorPane>(p => p.Add(e => e.View, State.Views[1]));
         upper.WaitForAssertion(() => Assert.NotEmpty(Editors[0].Documents));

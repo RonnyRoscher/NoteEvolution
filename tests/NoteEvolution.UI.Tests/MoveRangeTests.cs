@@ -338,7 +338,7 @@ public class MoveRangeTests : UiTestContext
     public async Task MoveRange_RevealsAndMarksTheMovedHead()
     {
         await OpenAsync();
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
 
         // The other half shows "# Zwei"; the drop is in the lower half, which the caller made active.
         State.Views[0].Cursor = new CursorInfo(ElementKind.Heading, KeyOf("# Zwei"), null, 0);

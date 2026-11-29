@@ -197,30 +197,30 @@ public class RepetitionCommandsTests : UiTestContext
     }
 
     [Fact]
-    public async Task Reveal_ShowsTheOriginInTheActiveView_WithoutSplit()
+    public async Task Reveal_ShowsTheOriginInTheActiveView_WithoutTheSecondView()
     {
         await OpenAsync();
         var third = KeyOf("Dritter Text");
 
         Assert.Null(await ManuscriptCommands.RevealRepetitionAsync(State, third));
 
-        Assert.False(State.IsSplit);
+        Assert.False(State.SecondViewShown);
         Assert.Equal(third, State.Views[0].PendingReveal);
         Assert.Equal(third, State.Views[0].Cursor!.Key);
         Assert.Equal(KeyOf("# Zwei"), State.Views[0].CurrentSectionKey);
     }
 
     [Fact]
-    public async Task Reveal_SplitView_RevealsInTheActiveHalf_SplitStays()
+    public async Task Reveal_SecondViewShown_RevealsInTheActiveView_ItStaysShown()
     {
         await OpenAsync();
-        State.SetSplit(true);
+        await State.ShowSecondViewAsync(true);
         await State.ActivateAsync(State.Views[1]);
         var third = KeyOf("Dritter Text");
 
         Assert.Null(await ManuscriptCommands.RevealRepetitionAsync(State, third));
 
-        Assert.True(State.IsSplit);
+        Assert.True(State.SecondViewShown);
         Assert.Same(State.Views[1], State.ActiveView);
         Assert.Equal(third, State.Views[1].PendingReveal);
         Assert.Null(State.Views[0].PendingReveal);
@@ -297,7 +297,7 @@ public class RepetitionCommandsTests : UiTestContext
         var message = await ManuscriptCommands.RevealRepetitionAsync(State, Guid.NewGuid());
 
         Assert.Equal(new AdoptMessage("RepetitionGone", true), message);
-        Assert.False(State.IsSplit);
+        Assert.False(State.SecondViewShown);
         Assert.Null(State.Views[0].PendingReveal);
     }
 }

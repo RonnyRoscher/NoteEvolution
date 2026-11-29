@@ -21,19 +21,21 @@ else
         @* The head stays in place; only what is below it scrolls (with the search field on top). *@
         <div class="ne-notes-head">
             <div class="ne-notes-tabs" role="tablist">
-                <button type="button" role="tab" class="ne-tab ne-tab-relevant @(_tab == Tab.Relevant ? "active" : null)"
-                        aria-selected="@(_tab == Tab.Relevant)" @onclick="() => SelectTab(Tab.Relevant)">@L["NotesTabRelevant"]</button>
-                <button type="button" role="tab" class="ne-tab ne-tab-search @(_tab == Tab.Search ? "active" : null)"
-                        aria-selected="@(_tab == Tab.Search)" @onclick="() => SelectTab(Tab.Search)">@L["NotesTabSearch"]</button>
                 <button type="button" role="tab" class="ne-tab ne-tab-journal @(_tab == Tab.Journal ? "active" : null)"
-                        aria-selected="@(_tab == Tab.Journal)" @onclick="() => SelectTab(Tab.Journal)">@L["NotesTabJournal"]</button>
-                <button type="button" role="tab" class="ne-tab ne-tab-coverage @(_tab == Tab.Coverage ? "active" : null)"
-                        aria-selected="@(_tab == Tab.Coverage)" @onclick="() => SelectTab(Tab.Coverage)">@L["NotesTabCoverage"]</button>
+                        aria-selected="@(_tab == Tab.Journal)" @onclick="() => SelectTabAsync(Tab.Journal)">@L["NotesTabJournal"]</button>
+                <button type="button" role="tab" class="ne-tab ne-tab-relevant @(_tab == Tab.Relevant ? "active" : null)"
+                        aria-selected="@(_tab == Tab.Relevant)" @onclick="() => SelectTabAsync(Tab.Relevant)">@L["NotesTabRelevant"]</button>
                 <button type="button" role="tab" class="ne-tab ne-tab-repetitions @(_tab == Tab.Repetitions ? "active" : null)"
-                        aria-selected="@(_tab == Tab.Repetitions)" @onclick="() => SelectTab(Tab.Repetitions)">@L["NotesTabRepetitions"]</button>
+                        aria-selected="@(_tab == Tab.Repetitions)" @onclick="() => SelectTabAsync(Tab.Repetitions)">@L["NotesTabRepetitions"]</button>
+                <button type="button" role="tab" class="ne-tab ne-tab-search @(_tab == Tab.Search ? "active" : null)"
+                        aria-selected="@(_tab == Tab.Search)" @onclick="() => SelectTabAsync(Tab.Search)">@L["NotesTabSearch"]</button>
+                <button type="button" role="tab" class="ne-tab ne-tab-coverage @(_tab == Tab.Coverage ? "active" : null)"
+                        aria-selected="@(_tab == Tab.Coverage)" @onclick="() => SelectTabAsync(Tab.Coverage)">@L["NotesTabCoverage"]</button>
+                <button type="button" role="tab" class="ne-tab ne-tab-second-view @(_tab == Tab.SecondView ? "active" : null)"
+                        aria-selected="@(_tab == Tab.SecondView)" @onclick="() => SelectTabAsync(Tab.SecondView)">@L["NotesTabSecondView"]</button>
             </div>
-            @* The repetitions tab has no notes: no count and no note filters. *@
-            @if (_tab != Tab.Repetitions)
+            @* The repetitions tab and the second book view have no notes: no count and no note filters. *@
+            @if (_tab is not (Tab.Repetitions or Tab.SecondView))
             {
                 <div class="ne-notes-filters">
                     @{
@@ -68,6 +70,11 @@ else
         {
             @* Its head row stays in place; the book below it scrolls in its own reader. *@
             <RepetitionsTab />
+        }
+        else if (_tab == Tab.SecondView)
+        {
+            @* The editor of the second book view, scrolling on its own below the tabs. *@
+            <SecondViewTab />
         }
         else
         {
@@ -112,6 +119,7 @@ else
         Journal,
         Coverage,
         Repetitions,
+        SecondView,
     }
 
     private ILogger _logger = default!;
@@ -231,7 +239,7 @@ else
     /// a journal entry the filter shows; else (no date, or hidden by the filter) its card is shown at the top of the pane.
     /// The block can be a sub-bullet; the card is always its root note's.
     /// </summary>
-    private void OnNoteRevealRequested(Guid noteId) => _ = InvokeAsync(() =>
+    private void OnNoteRevealRequested(Guid noteId) => _ = InvokeAsync(async () =>
     {
         if (State.Session is not { } session || session.Vault.FindBlockById(noteId) is not { } found)
         {
@@ -251,7 +259,11 @@ else
 
         if (note.Date is not null && !MarkFilter().Hides(note.Page) && session.Notes.Journal(Filter()).Any(entry => entry.Key == note.Key))
         {
-            SelectTab(Tab.Journal);
+            if (!await SelectTabAsync(Tab.Journal))
+            {
+                return;
+            }
+
             _jump = note.Date;
             _revealKey = note.Key;
             _revealSequence++;
@@ -265,10 +277,10 @@ else
     });
 
     /// <summary>Shows the requested tab.</summary>
-    private void OnNotesTabRequested(NotesTab requested) => _ = InvokeAsync(() =>
+    private void OnNotesTabRequested(NotesTab requested) => _ = InvokeAsync(async () =>
     {
         State.TakeRequestedNotesTab();
-        SelectTab(TabOf(requested));
+        await SelectTabAsync(TabOf(requested));
         StateHasChanged();
     });
 
@@ -279,12 +291,34 @@ else
         NotesTab.Journal => Tab.Journal,
         NotesTab.Coverage => Tab.Coverage,
         NotesTab.Repetitions => Tab.Repetitions,
+        NotesTab.SecondView => Tab.SecondView,
         _ => throw new ArgumentOutOfRangeException(nameof(requested)),
     };
 
-    /// <summary>Shows <paramref name="tab"/>; another tab than the one shown clears the active note block.</summary>
-    private void SelectTab(Tab tab)
+    /// <summary>
+    /// Shows <paramref name="tab"/>; another tab than the one shown clears the active note block. Leaving the second book
+    /// view hides it first (<see cref="AppState.ShowSecondViewAsync"/>, its editor saves its text): if that fails or the
+    /// text could not be saved, its tab stays and <c>false</c> is returned.
+    /// </summary>
+    private async Task<bool> SelectTabAsync(Tab tab)
     {
+        if (_tab == Tab.SecondView && tab != Tab.SecondView)
+        {
+            try
+            {
+                await State.ShowSecondViewAsync(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Saving the second view's text before leaving its tab failed");
+            }
+
+            if (State.SecondViewShown)
+            {
+                return false;
+            }
+        }
+
         if (tab != _tab)
         {
             State.ClearNoteSelection();
@@ -292,6 +326,7 @@ else
 
         _tab = tab;
         _revealKey = null;
+        return true;
     }
 
     /// <summary>Alt+Arrow up widens the active note block's range by a level, Alt+Arrow down narrows it (as in the book view).</summary>
