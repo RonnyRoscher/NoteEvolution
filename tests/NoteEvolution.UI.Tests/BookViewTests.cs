@@ -432,7 +432,7 @@ public class BookViewTests : IDisposable
     }
 
     [Fact]
-    public async Task HiddenAndShownAgain_KeepsItsView_RevealsItsOwnPlace_WithoutFocus()
+    public async Task HiddenAndShownAgain_KeepsItsView_RestoresItsCursorAndTop()
     {
         await State.ShowSecondViewAsync(true);
         var second = State.SecondView;
