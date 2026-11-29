@@ -218,6 +218,25 @@ public class JoinPreviousTests : UiTestContext
     }
 
     [Fact]
+    public async Task JoinPrevious_ReadOnlyBook_ChangesNothing()
+    {
+        // An unclosed code fence makes the book read-only.
+        var book = BookText + "- ```\n  offen\n";
+        var vault = TestVault.Create((BookPath, book), (NotesPath, NotesText));
+        _otherVaults.Add(vault);
+        var cut = await RenderAsync(vault);
+        Assert.True(Book.Page.IsReadOnly);
+
+        await BackspaceAtAsync(cut, "Zweiter Text");
+
+        Assert.False(ManuscriptCommands.CanRun(State, SectionCommand.JoinPrevious));
+        Assert.Equal(book, vault.Read(BookPath));
+        Assert.Equal(NotesText, vault.Read(NotesPath));
+        Assert.False(State.Session!.Undo.CanUndo);
+        Assert.Empty(Editor.Reveals);
+    }
+
+    [Fact]
     public async Task JoinPrevious_OpenConflict_ChangesNothing()
     {
         var cut = await RenderAsync();

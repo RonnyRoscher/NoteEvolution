@@ -1343,8 +1343,6 @@ public static partial class ManuscriptEditor
         return null;
     }
 
-    /// <summary>The text block or detail that may hold a reference.</summary>
-    /// <exception cref="ArgumentException">The key is that of a heading or of no element of the book.</exception>
     /// <summary>
     /// The length of the text of the text block or detail <paramref name="elementKey"/> as the editor shows it, in the
     /// units of <see cref="ContentOffset"/> (a line break, a block reference, a source citation and an image as one).
@@ -1357,6 +1355,8 @@ public static partial class ManuscriptEditor
         return InlineMarkdown.ShownChars(editorText(BlockOf(book, element).Content)).Count;
     }
 
+    /// <summary>The text block or detail that may hold a reference.</summary>
+    /// <exception cref="ArgumentException">The key is that of a heading or of no element of the book.</exception>
     private static BookElement ReferringElement(Book book, Guid elementKey) =>
         BookElements.Find(book, elementKey) is { Kind: not ElementKind.Heading } element
             ? element
