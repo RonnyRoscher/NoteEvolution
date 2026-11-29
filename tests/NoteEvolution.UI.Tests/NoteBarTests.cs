@@ -383,7 +383,13 @@ public class NoteBarTests : UiTestContext
     [Fact]
     public async Task HideUsed_AllSubPointsHidden_NoHeadingVariantsAndNoLevelMinus1()
     {
-        await OpenAsync();
+        // A head of ten words stays when its sub-points are used (a shorter one goes with them).
+        const string head = "Haupt mit genug weiteren Wörtern damit er stehen noch bleibt";
+        using var vault = TestVault.Create(
+            (BookPath, BookText),
+            (JournalPath, JournalText.Replace("- Haupt\n", $"- {head}\n")));
+        await OpenSessionAsync(vault);
+        State.CurrentSectionKey = State.CurrentBook!.Root.Children.First().Key;
         var cut = Render<NotesPane>();
         cut.Find(".ne-hide-used").Change(true);
         foreach (var block in new[] { "Unter A", "Unter B" })
@@ -395,7 +401,7 @@ public class NoteBarTests : UiTestContext
 
         cut.ClickBlock("Haupt");
 
-        Assert.Equal(["Haupt"], InRange(cut));
+        Assert.Equal([head], InRange(cut));
         Assert.Empty(cut.FindAll(".ne-note-adopt-heading, .ne-note-adopt-subheading"));
         Assert.True(cut.Find(".ne-note-range-down").HasAttribute("disabled"));
 

@@ -1,5 +1,6 @@
 using NoteEvolution.Core.Links;
 using NoteEvolution.Core.Model;
+using NoteEvolution.Core.Repetitions;
 
 namespace NoteEvolution.Core.Vaults;
 
@@ -50,13 +51,24 @@ public sealed class NoteBlock
     /// <summary>
     /// Whether "Verwendete ausblenden" leaves <paramref name="block"/> out (with everything below it): it is used, unless
     /// it was adopted only without its sub-points (<see cref="UsedInValue.WithoutChildrenKey"/>) and one of them is still
-    /// shown; then it stays, as the head of its unused sub-points.
+    /// shown; then it stays, as the head of its unused sub-points. A short entry (own text under
+    /// <see cref="ShortEntryWords"/> words) is left out too when it has sub-points and all of them are left out: it is
+    /// only the heading of what is used.
     /// </summary>
     public static bool IsHiddenWhenUsedHidden(Block block) =>
         IsUsedBlock(block)
-        && !(block.GetProperty(UsedInValue.WithoutChildrenKey) is not null
-             && !string.IsNullOrWhiteSpace(block.GetProperty(UsedInValue.Key))
-             && block.Children.Any(child => !IsHiddenWhenUsedHidden(child)));
+            ? !(block.GetProperty(UsedInValue.WithoutChildrenKey) is not null
+                && !string.IsNullOrWhiteSpace(block.GetProperty(UsedInValue.Key))
+                && block.Children.Any(child => !IsHiddenWhenUsedHidden(child)))
+            : block.Children.Count > 0
+              && WordCount(block.Content) < ShortEntryWords
+              && block.Children.All(IsHiddenWhenUsedHidden);
+
+    /// <summary>An entry with fewer own words than this is hidden with its used sub-points.</summary>
+    public const int ShortEntryWords = 10;
+
+    /// <summary>The words of <paramref name="content"/>: letter/digit runs without references, citations and images.</summary>
+    public static int WordCount(string content) => ComparisonText.WordCount(content);
 
     /// <summary>
     /// The sub-points of <paramref name="block"/> that are shown: with <paramref name="hideUsed"/> ("Verwendete

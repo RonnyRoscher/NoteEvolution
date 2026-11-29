@@ -47,7 +47,7 @@ public class UsedBlocksTests : UiTestContext
                 "  used-in:: [[Buch - Alpha]]\n" +
                 "\t- Kind davon\n"),
             ("pages/Ideen.md",
-                "- Suchwort Hauptpunkt\n" +
+                "- Suchwort Hauptpunkt mit genug weiteren Wörtern damit er stehen bleibt\n" +
                 "\t- Suchwort Kind verwendet\n" +
                 "\t  used-in:: [[" + BetaBook + "]]\n"));
         _vaults.Add(tv);
@@ -101,6 +101,37 @@ public class UsedBlocksTests : UiTestContext
         var texts = Texts(cut);
         Assert.DoesNotContain("Verwendeter Hauptpunkt", texts);
         Assert.DoesNotContain("Kind des verwendeten", texts);
+    }
+
+    [Fact]
+    public async Task HideUsed_ShortEntryWithAllSubPointsUsed_HiddenWithThem()
+    {
+        using var tv = TestVault.Create(
+            (AlphaPath, "title:: Alpha\ntype:: book\n\n- # Eins\n\t- Erster Text\n"),
+            (Day2,
+                "- Kurzer Kopf\n" +
+                "\t- Erster Punkt\n" +
+                "\t  used-in:: [[Buch - Alpha]]\n" +
+                "\t- Zweiter Punkt\n" +
+                "\t  used-in:: [[Buch - Alpha]]\n" +
+                "- Offener Hauptpunkt\n"));
+        _vaults.Add(tv);
+        await OpenAlphaAsync(tv);
+        var cut = Render<NotesPane>();
+        cut.Find(".ne-tab-journal").Click();
+        Assert.Contains("Kurzer Kopf", Texts(cut));
+
+        cut.Find(".ne-hide-used").Change(true);
+
+        var texts = Texts(cut);
+        Assert.DoesNotContain("Kurzer Kopf", texts);
+        Assert.DoesNotContain("Erster Punkt", texts);
+        Assert.DoesNotContain("Zweiter Punkt", texts);
+        Assert.Contains("Offener Hauptpunkt", texts);
+
+        cut.Find(".ne-hide-used").Change(false);
+        Assert.Contains("Kurzer Kopf", Texts(cut));
+        Assert.Contains("Erster Punkt", Texts(cut));
     }
 
     [Fact]
@@ -182,7 +213,7 @@ public class UsedBlocksTests : UiTestContext
         var session = await OpenAlphaAsync(tv);
 
         // The cards of Suche and Relevant are the same component; a card of a hit shows its sub-points by the same rule.
-        var note = Note(session, "Suchwort Hauptpunkt");
+        var note = Note(session, "Suchwort Hauptpunkt mit genug weiteren Wörtern damit er stehen bleibt");
         var cut = Render<NoteCard>(p => p.Add(c => c.Note, note));
         Assert.Contains("ne-note-used-text", cut.Find(".ne-note-child-text").ClassList);
         Assert.NotNull(cut.Find(".ne-note-child .ne-note-used"));
@@ -190,7 +221,7 @@ public class UsedBlocksTests : UiTestContext
         Settings.HideUsed = true;
         var hidden = Render<NoteCard>(p => p.Add(c => c.Note, note));
         Assert.Empty(hidden.FindAll(".ne-note-child"));
-        Assert.Equal("Suchwort Hauptpunkt", hidden.Find(".ne-note-text").TextContent.Trim());
+        Assert.Equal("Suchwort Hauptpunkt mit genug weiteren Wörtern damit er stehen bleibt", hidden.Find(".ne-note-text").TextContent.Trim());
 
         // And in the tab itself: a used hit is not listed, the card of its unused parent shows no used sub-point.
         var pane = Render<NotesPane>();
@@ -198,6 +229,6 @@ public class UsedBlocksTests : UiTestContext
         pane.Find(".ne-search-input").Input("Suchwort");
         Time.Advance(TimeSpan.FromMilliseconds(300));
         pane.WaitForState(() => pane.FindAll(".ne-note-card").Count > 0);
-        Assert.Equal(["Suchwort Hauptpunkt"], Texts(pane));
+        Assert.Equal(["Suchwort Hauptpunkt mit genug weiteren Wörtern damit er stehen bleibt"], Texts(pane));
     }
 }

@@ -334,7 +334,9 @@ nächste Hauptpunkt aktiv. Ohne aktiven Block scrollen die Pfeiltasten wie gewoh
 
 Jeder kopierte Block bekommt eine eigene Verknüpfung zu seinem Notizblock: `id::` und `source::` am Textblock oder
 Detail, `used-in::` am Notizblock; auch ein Unterpunkt ist damit einzeln verwendet (✓, „Verwendete ausblenden“), und
-„Rückgängig“ nimmt alle Verknüpfungen der Übernahme zurück.
+„Rückgängig“ nimmt alle Verknüpfungen der Übernahme zurück. „Verwendete ausblenden“ blendet auch einen
+kurzen Eintrag aus (eigener Text unter 10 Wörtern; Verweise, Quellen und Bilder zählen nicht), dessen Unterpunkte
+alle verwendet sind, samt diesen Unterpunkten.
 
 Übernommen wird genau der Bereich, auf eine von drei Arten: **Am Cursor** (in den aktuellen Block an der
 Cursorstelle), **Danach** (neues Element nach dem aktuellen) und **Darunter** (als erstes Unterelement). Bei „ohne
