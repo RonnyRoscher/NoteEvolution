@@ -136,6 +136,14 @@ public sealed class TipTapInterop(IJSRuntime js, AppState state) : IEditorIntero
     [JSInvokable]
     public Task Typing() => _callbacks?.OnTyping() ?? Task.CompletedTask;
 
+    /// <summary>The top visible element changed: its key, <c>null</c> for none; a key that is not a GUID is ignored.</summary>
+    [JSInvokable]
+    public Task TopBlockChanged(string? key) =>
+        _callbacks is null ? Task.CompletedTask
+        : key is null ? _callbacks.OnTopBlockChanged(null)
+        : Guid.TryParse(key, out var elementKey) ? _callbacks.OnTopBlockChanged(elementKey)
+        : Task.CompletedTask;
+
     /// <summary>
     /// The cursor moved: <paramref name="kind"/> is <c>heading</c>, <c>textBlock</c> or <c>detail</c> (<c>null</c>
     /// when the cursor is in no element). A call with an unknown kind or a key that is not a GUID is ignored.

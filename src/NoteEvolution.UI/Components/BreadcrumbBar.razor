@@ -1,0 +1,37 @@
+@using NoteEvolution.Core.Books
+@inject IStringLocalizer<Strings> L
+
+@* The breadcrumbs above a book view (spec 4): the heading path of the top visible place, one button per heading (a
+   click jumps there). A long path is cut at the front to the last MaxShown links after "…"; the tooltip holds the whole
+   path. Without a path the bar stays, empty, so the text below it does not move. *@
+<nav class="ne-crumbs" aria-label="@L["BreadcrumbsLabel"]" title="@FullPath">
+    @if (Path.Count > MaxShown)
+    {
+        <span class="ne-crumb-more">…</span>
+        <span class="ne-crumb-sep">›</span>
+    }
+    @for (var i = Math.Max(0, Path.Count - MaxShown); i < Path.Count; i++)
+    {
+        var crumb = Path[i];
+        if (i > Math.Max(0, Path.Count - MaxShown))
+        {
+            <span class="ne-crumb-sep">›</span>
+        }
+        @* "Vorspann" and "Anhang" name no heading: there is nothing to jump to. *@
+        <button type="button" class="ne-crumb" disabled="@(crumb.HeadingKey is null)" @onclick="() => OnPick.InvokeAsync(crumb)">@crumb.Title</button>
+    }
+</nav>
+
+@code {
+    /// <summary>At most this many links are shown; earlier ones are cut to "…".</summary>
+    public const int MaxShown = 4;
+
+    /// <summary>The path to show, outside in (<see cref="Breadcrumbs.PathOf"/>); empty for none.</summary>
+    [Parameter] public IReadOnlyList<Crumb> Path { get; set; } = [];
+
+    /// <summary>A link of a heading was clicked.</summary>
+    [Parameter] public EventCallback<Crumb> OnPick { get; set; }
+
+    /// <summary>The whole path for the tooltip; <c>null</c> (no tooltip) without one.</summary>
+    private string? FullPath => Path.Count > 0 ? string.Join(ManuscriptEditor.SectionPathSeparator, Path.Select(c => c.Title)) : null;
+}

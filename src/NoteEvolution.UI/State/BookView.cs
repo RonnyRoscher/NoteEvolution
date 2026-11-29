@@ -43,6 +43,13 @@ public sealed class BookView
     public int RangeLevel { get; set; }
 
     /// <summary>
+    /// The key of the top visible heading or text block as this view's editor last reported it (the breadcrumbs, spec
+    /// 4); <c>null</c> before a report or for none. It stays when the editor goes, so the view can be shown at its place
+    /// again.
+    /// </summary>
+    public Guid? TopKey { get; set; }
+
+    /// <summary>
     /// The element the editor is to scroll to and put the cursor at, until the editor has done so (after its next
     /// document load if the book is still being loaded); <c>null</c> if none.
     /// </summary>

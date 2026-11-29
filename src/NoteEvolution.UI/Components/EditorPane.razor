@@ -20,6 +20,9 @@
    editor shows its own BookView (one half of a split): its cursor, section, marking and reveals are that view's; the
    editor getting the focus makes it the active view, and only the active view's editor shows the section bar. *@
 <div class="@PaneClass">
+    @* The breadcrumbs stay on top of the scrolling text (sticky); without a book they are empty. *@
+    @{ _shownCrumbs = Crumbs; }
+    <BreadcrumbBar Path="_shownCrumbs" OnPick="OnCrumbPickedAsync" />
     @if (State.CurrentBook is null)
     {
         <div class="ne-placeholder">@L["EditorNoBook"]</div>
@@ -364,6 +367,43 @@
     {
         State.Session?.NotifyTyping();
         return Task.CompletedTask;
+    }
+
+    /// <summary>The breadcrumbs as last rendered (see <see cref="OnTopBlockChanged"/>).</summary>
+    private IReadOnlyList<Crumb> _shownCrumbs = [];
+
+    /// <summary>The heading path of <see cref="MyView"/>'s top visible element in the current book; empty without a book.</summary>
+    private IReadOnlyList<Crumb> Crumbs =>
+        State.CurrentBook is { } book ? Breadcrumbs.PathOf(book, MyView.TopKey, L) : [];
+
+    /// <summary>
+    /// Another element is on top of the visible text: <see cref="MyView"/> keeps it, and the pane is rendered again only
+    /// if the breadcrumbs change (scrolling within a section renders nothing).
+    /// </summary>
+    public Task OnTopBlockChanged(Guid? elementKey)
+    {
+        MyView.TopKey = elementKey;
+        if (!Crumbs.SequenceEqual(_shownCrumbs))
+        {
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A heading of the breadcrumbs was clicked: this view becomes the active one and jumps to the heading, as a click
+    /// in the outline does.
+    /// </summary>
+    private async Task OnCrumbPickedAsync(Crumb crumb)
+    {
+        if (crumb.HeadingKey is not { } heading || !await ActivateAsync())
+        {
+            return;
+        }
+
+        State.JumpTo(heading);
+        State.Notify();
     }
 
     /// <summary>

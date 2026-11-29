@@ -1712,7 +1712,9 @@ function dropElement(view, event) {
  * ReferenceClicked(id), NoteDropped(afterKey, elementKey) (a drop from outside the editors: a note card or the marked range, see dropTarget and dropElement), BlocksDragStarted(keysJson), BlocksDragEnded(), BlocksDropped(keysJson, afterKey) (text blocks dragged from the other editor), UndoRequested() (Ctrl+Z with nothing to undo in the editor), PersonClicked(id), SourceClicked(id), CitationEdit(id, key, offset),
  * LoadImage(path) (returns a Promise of { src, error }: a data URL of the picture, or the text to show instead),
  * ImageEdit(key, offset) (a double click on an image, key and offset of the image's text as CitationEdit has them), ImagePasted(base64, mime) (an image in the clipboard; the paste changes nothing in the document) and
- * GlossaryClicked(entryKey), Typing() (the user typed; at most once per options.typingInterval ms, default 1000).
+ * GlossaryClicked(entryKey), Typing() (the user typed; at most once per options.typingInterval ms, default 1000),
+ * TopBlockChanged(key) (the key of the top visible heading or text block, null for none; when it changed, at most once
+ * per frame while scrolling, and after setDocument, also unchanged, and reveal).
  * DocumentChanged is sent lazily: options.changeDelay ms (default 400) after the last change, or at once with 0; C# takes an
  * unsent change before it saves with takePendingDocument(). options.citeClickDelay is how long a click on a citation waits for a double click (ms). options.barHeight is the height of the section bar C# shows at the marking box's bottom
  * (.ne-section-bar in the .ne-editor-pane) until the bar can be measured; the bar may wrap into more lines, so its
@@ -1785,8 +1787,70 @@ export function createEditor(host, dotnet, options = {}) {
     const scheduleBox = () => {
         boxFrame ||= requestAnimationFrame(reportBox);
     };
-    // Resizing the editor (e.g. the gap below the marking) or the bar (one line or two) moves the box too.
-    const resizes = new ResizeObserver(scheduleBox);
+
+    /**
+     * The height of the breadcrumbs C# shows on top of the scrolling pane (.ne-crumbs in the .ne-editor-pane, sticky):
+     * the text under them is not visible.
+     */
+    const crumbsHeight = () => host.closest('.ne-editor-pane')?.querySelector('.ne-crumbs')?.offsetHeight ?? 0;
+
+    /**
+     * The key of the top visible element: the first top-level node (heading or text block) whose bottom is below the
+     * top of the scrolling pane's visible part (below the breadcrumbs); the last node when all are above it; null for an
+     * empty document or while the editor is hidden. The nodes are in order, so a binary search measures only a few.
+     */
+    const topElementKey = () => {
+        if (host.closest('[hidden]')) {
+            return null;
+        }
+        const view = editor.view;
+        const doc = view.state.doc;
+        const offsets = [];
+        doc.forEach((node, offset) => offsets.push(offset));
+        if (offsets.length === 0) {
+            return null;
+        }
+        const top = visibleArea(scrollParent(host)).top + crumbsHeight();
+        let low = 0;
+        let high = offsets.length - 1;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            const dom = view.nodeDOM(offsets[middle]);
+            if (dom instanceof Element && dom.getBoundingClientRect().bottom > top) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        return doc.child(low).attrs.key ?? null;
+    };
+    // The key last reported as TopBlockChanged; undefined before the first report for the shown document.
+    let lastTop;
+    let topFrame = 0;
+    /** Reports the top visible element (for the breadcrumbs) when it changed. */
+    const reportTop = () => {
+        cancelAnimationFrame(topFrame);
+        topFrame = 0;
+        if (!root.isConnected) {
+            return;
+        }
+        const key = topElementKey();
+        if (key !== lastTop) {
+            lastTop = key;
+            call('TopBlockChanged', key);
+        }
+    };
+    const scheduleTop = () => {
+        topFrame ||= requestAnimationFrame(reportTop);
+    };
+    /** Scrolling, resizing and edits move the marking box and may bring another element to the top. */
+    const schedulePlaces = () => {
+        scheduleBox();
+        scheduleTop();
+    };
+    // Resizing the editor (e.g. the gap below the marking) or the bar (one line or two) moves the box too, and may bring
+    // another element to the top.
+    const resizes = new ResizeObserver(schedulePlaces);
     /**
      * Observes the bar's size and takes its current height. While it is hidden (offsetHeight 0) the last measured
      * height stays, so hiding and showing a two-line bar does not move the text; options.barHeight only counts until
@@ -1808,9 +1872,10 @@ export function createEditor(host, dotnet, options = {}) {
             root.style.setProperty('--bar-height', `${height}px`);
         }
     };
-    // Read by ProseMirror at each scroll into view: the line being typed in or moved to stays above the bar.
-    const scrollThreshold = { top: 0, right: 0, left: 0, get bottom() { return barHeight + 8; } };
-    const scrollMargin = { top: 5, right: 5, left: 5, get bottom() { return barHeight + 8; } };
+    // Read by ProseMirror at each scroll into view: the line being typed in or moved to stays above the section bar
+    // and below the breadcrumbs.
+    const scrollThreshold = { get top() { return crumbsHeight(); }, right: 0, left: 0, get bottom() { return barHeight + 8; } };
+    const scrollMargin = { get top() { return crumbsHeight() + 5; }, right: 5, left: 5, get bottom() { return barHeight + 8; } };
 
     const editor = new Editor({
         element: root,
@@ -1927,7 +1992,7 @@ export function createEditor(host, dotnet, options = {}) {
             call('EditorFocused');
             reportCursor(e.state);
         },
-        onTransaction: scheduleBox,
+        onTransaction: schedulePlaces,
     });
 
     editorViews.add(editor.view);
@@ -1966,9 +2031,10 @@ export function createEditor(host, dotnet, options = {}) {
     }
     installDragHelpers();
 
-    // Scrolling (of any pane; the frame and the 1 px check keep that cheap) and resizing move the box too.
-    document.addEventListener('scroll', scheduleBox, { capture: true, passive: true });
-    window.addEventListener('resize', scheduleBox);
+    // Scrolling (of any pane; the frames and the checks for a change keep that cheap) and resizing move the box too, and
+    // may bring another element to the top.
+    document.addEventListener('scroll', schedulePlaces, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePlaces);
     resizes.observe(root);
 
     return {
@@ -1999,6 +2065,9 @@ export function createEditor(host, dotnet, options = {}) {
                 reportCursor(editor.state);
             }
             scheduleBox();
+            // The top element of a new document is reported even if its key is the same.
+            lastTop = undefined;
+            reportTop();
         },
         /**
          * Puts the cursor at the start of the text of the heading, text block or detail with the key (null: the start
@@ -2058,10 +2127,12 @@ export function createEditor(host, dotnet, options = {}) {
             if (dom instanceof Element) {
                 const rect = dom.getBoundingClientRect();
                 const area = visibleArea(scrollParent(host));
-                if (rect.top < area.top || rect.bottom > area.bottom) {
+                if (rect.top < area.top + crumbsHeight() || rect.bottom > area.bottom) {
+                    // The pane's scroll-padding-top keeps the element below the breadcrumbs.
                     dom.scrollIntoView({ block: 'start' });
                 }
             }
+            reportTop();
         },
         /**
          * Marks the nodes of the range: nodes is an array of { key, ownTextOnly } (empty: no marking). The list stays
@@ -2144,9 +2215,10 @@ export function createEditor(host, dotnet, options = {}) {
         destroy() {
             dropUnsentChange();
             cancelAnimationFrame(boxFrame);
+            cancelAnimationFrame(topFrame);
             resizes.disconnect();
-            document.removeEventListener('scroll', scheduleBox, { capture: true });
-            window.removeEventListener('resize', scheduleBox);
+            document.removeEventListener('scroll', schedulePlaces, { capture: true });
+            window.removeEventListener('resize', schedulePlaces);
             editorViews.delete(editor.view);
             editor.destroy();
             root.remove();

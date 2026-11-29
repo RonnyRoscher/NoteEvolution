@@ -482,6 +482,14 @@
   <data name="OutlineAppendix" xml:space="preserve">
     <value>Anhang:</value>
   </data>
+  <data name="BreadcrumbAppendix" xml:space="preserve">
+    <value>Anhang</value>
+    <comment>Erstes Glied der Brotkrumen über der Buchansicht, wenn die oberste sichtbare Stelle im Anhang steht („Anhang › Glossar“); ohne Klick</comment>
+  </data>
+  <data name="BreadcrumbsLabel" xml:space="preserve">
+    <value>Ort im Buch</value>
+    <comment>Bildschirmleser-Name der Brotkrumenleiste über der Buchansicht (Überschriftenpfad der obersten sichtbaren Stelle)</comment>
+  </data>
   <data name="OutlineAppendixGlossary" xml:space="preserve">
     <value>Glossar</value>
   </data>

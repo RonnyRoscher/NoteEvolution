@@ -119,6 +119,13 @@ public interface IEditorCallbacks
     /// <summary>The user typed (at most about once a second, without the document).</summary>
     Task OnTyping() => Task.CompletedTask;
 
+    /// <summary>
+    /// Another element is now the top visible one (the breadcrumbs, spec 4): <paramref name="elementKey"/> is the key of
+    /// the first heading or text block not scrolled above the pane's visible top, <c>null</c> for none (an empty or
+    /// hidden document). Reported at most once per frame while scrolling, and after each document load and reveal.
+    /// </summary>
+    Task OnTopBlockChanged(Guid? elementKey) => Task.CompletedTask;
+
     /// <summary>The cursor moved to another element or offset; <c>null</c> when it is in no element.</summary>
     Task OnCursorChanged(CursorInfo? cursor);
 

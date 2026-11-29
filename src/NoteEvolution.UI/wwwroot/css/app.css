@@ -1408,12 +1408,76 @@ html, body {
 
 /* Editor */
 
+/* As tall as the text (at least the pane): the sticky breadcrumbs at its top stay in view over the whole text. */
 .ne-editor-pane {
     position: relative;
     display: flex;
     flex-direction: column;
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
+}
+
+/*
+ * The breadcrumbs (spec 4): one line on top of the book view that does not scroll with the text (sticky in the
+ * scrolling .ne-pane.ne-editor), empty without a book. Its fixed height is the pane's scroll-padding-top, so an element
+ * scrolled to the top (a reveal) lands below it; the editor reads its height for the rest (editor.js, crumbsHeight).
+ */
+.ne-editor {
+    --crumbs-height: 26px;
+    scroll-padding-top: var(--crumbs-height);
+}
+
+.ne-crumbs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: var(--crumbs-height);
+    box-sizing: border-box;
+    padding: 0 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    color: var(--fg-muted);
+}
+
+.ne-crumb {
+    min-width: 0;
+    max-width: 24ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px 4px !important;
+    border: none !important;
+    background: transparent !important;
+    color: inherit;
+    font: inherit;
+}
+
+.ne-crumb:not(:disabled):hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.ne-crumb:disabled {
+    cursor: default;
+    color: inherit;
+    opacity: 1;
+}
+
+/* The last link (the innermost heading) can take the room that is left. */
+.ne-crumb:last-child {
+    max-width: none;
+    flex-shrink: 1;
+}
+
+.ne-crumb-sep,
+.ne-crumb-more {
+    flex: none;
 }
 
 .ne-editor-bar {
