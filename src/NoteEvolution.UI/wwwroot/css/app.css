@@ -747,8 +747,24 @@ html, body {
 .ne-second-view {
     min-width: 0;
     min-height: 0;
+    overflow-x: hidden;
     background: var(--bg);
     border-top: 1px solid var(--border);
+}
+
+/* In the narrow tab the text column is the pane's width at most (the line width setting is its upper limit), and
+   nothing in the editor may make it wider. */
+.ne-second-view .ne-editor-pane,
+.ne-second-view .ne-editor-host,
+.ne-second-view .ne-editor-root {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ne-second-view .ne-doc {
+    min-width: 0;
+    max-width: min(calc(var(--line-width, 70ch) + 64px), 100%);
+    overflow-wrap: anywhere;
 }
 
 .ne-notes-scroll {
@@ -772,13 +788,18 @@ html, body {
     box-shadow: 0 0 0 6px var(--bg-pane);
 }
 
+/* The tabs wrap onto a second line when the pane is too narrow for them, so the pane never scrolls sideways; each line
+   keeps its own bottom rule, so the active tab's underline sits on it. */
 .ne-notes-tabs {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 0 4px;
     border-bottom: 1px solid var(--border);
 }
 
 .ne-tab {
+    flex: none;
+    white-space: nowrap;
     padding: 4px 10px;
     border: none;
     border-bottom: 2px solid transparent;

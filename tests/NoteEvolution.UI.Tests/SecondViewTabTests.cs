@@ -227,6 +227,35 @@ public class SecondViewTabTests : UiTestContext
         Assert.Single(State.Views);
     }
 
+    /// <summary>The body of the first rule in app.css whose selector list is exactly <paramref name="selector"/>.</summary>
+    private static string CssRule(string selector)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NoteEvolution.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        var css = File.ReadAllText(Path.Combine(dir!.FullName, "src", "NoteEvolution.UI", "wwwroot", "css", "app.css")).Replace("\r\n", "\n");
+        var start = css.IndexOf("\n" + selector + " {", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"No rule for {selector}");
+        var open = css.IndexOf('{', start);
+        return css[(open + 1)..css.IndexOf('}', open)];
+    }
+
+    [Fact]
+    public void NarrowNotesPane_TabsWrap_SecondViewTextFitsThePane()
+    {
+        // The tabs go onto a second line instead of widening the pane (6 tabs do not fit 380 px).
+        Assert.Contains("flex-wrap: wrap", CssRule(".ne-notes-tabs"));
+        Assert.Contains("white-space: nowrap", CssRule(".ne-tab"));
+
+        // The second view's text column is the pane's width at most; the line width setting only caps it.
+        Assert.Contains("max-width: min(calc(var(--line-width, 70ch) + 64px), 100%)", CssRule(".ne-second-view .ne-doc"));
+        Assert.Contains("min-width: 0", CssRule(".ne-second-view .ne-doc"));
+        Assert.Contains("overflow-x: hidden", CssRule(".ne-second-view"));
+    }
+
     [Fact]
     public void HeaderBar_HasNoSplitButton()
     {
