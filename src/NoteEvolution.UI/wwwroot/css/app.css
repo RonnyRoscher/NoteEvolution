@@ -1932,6 +1932,11 @@ html, body {
     margin-bottom: var(--bar-height, 40px);
 }
 
+/* The view that is not active shows no section bar (EditorPane): its marking keeps no gap for one. */
+.ne-editor-pane.inactive .ne-current-last {
+    margin-bottom: 0;
+}
+
 .ne-current-last::after {
     border-bottom: 1px solid var(--border);
 }
