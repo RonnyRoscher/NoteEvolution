@@ -115,6 +115,11 @@ public class SecondViewTabTests : UiTestContext
         // The main view, the active one, is marked; the second view is not.
         Assert.Single(cut.FindAll(".ne-editor-pane.active"));
         Assert.Empty(cut.FindAll(".ne-second-view .ne-editor-pane.active"));
+
+        // The second view, not active, shows no section bar and keeps no gap for one below its marking.
+        Assert.Single(cut.FindAll(".ne-second-view .ne-editor-pane.inactive"));
+        Assert.Single(cut.FindAll(".ne-editor-pane.inactive"));
+        Assert.Contains("margin-bottom: 0", CssRule(".ne-editor-pane.inactive .ne-current-last"));
     }
 
     [Fact]
@@ -130,6 +135,10 @@ public class SecondViewTabTests : UiTestContext
         Assert.Equal(KeyOf("# Zwei"), State.CurrentSectionKey);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-second-view .ne-editor-pane.active")));
         Assert.Single(cut.FindAll(".ne-editor-pane.active"));
+
+        // Now the main view is the inactive one: it keeps no gap for the section bar below its marking.
+        Assert.Single(cut.FindAll(".ne-editor-pane.inactive"));
+        Assert.Empty(cut.FindAll(".ne-second-view .ne-editor-pane.inactive"));
 
         // One outline, on the left, showing the active view's section; the section bar is the second view's alone.
         Assert.Single(cut.FindComponents<OutlinePane>());

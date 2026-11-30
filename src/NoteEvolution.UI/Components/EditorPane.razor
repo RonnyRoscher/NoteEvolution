@@ -141,7 +141,12 @@
     private bool IsActive => ReferenceEquals(MyView, State.ActiveView);
 
     /// <summary>The pane is marked <c>active</c> only while the second view is shown, as the view the user works in.</summary>
-    private string PaneClass => State.SecondViewShown && IsActive ? "ne-editor-pane active" : "ne-editor-pane";
+    /// <summary>
+    /// With the second view shown, the active pane is marked <c>active</c> and the other <c>inactive</c>: the inactive
+    /// one shows no section bar, so its marking keeps no gap for one (app.css).
+    /// </summary>
+    private string PaneClass => !State.SecondViewShown ? "ne-editor-pane"
+        : IsActive ? "ne-editor-pane active" : "ne-editor-pane inactive";
 
     /// <summary>
     /// Why the book page cannot be edited now: it is read-only, a conflict for its file is open (R26), or, in the half
