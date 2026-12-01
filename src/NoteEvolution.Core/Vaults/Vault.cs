@@ -9,6 +9,7 @@ public sealed class Vault : IVault
     private readonly object _gate = new();
     private IReadOnlyList<Page> _pages;
     private IReadOnlyList<Book> _books;
+    private BlockIndex? _index;
 
     private Vault(string root, VaultSettings settings, IReadOnlyList<Page> pages)
     {
@@ -62,9 +63,61 @@ public sealed class Vault : IVault
     public Book? FindBook(string linkName) =>
         _books.FirstOrDefault(b => string.Equals(b.LinkName, linkName, StringComparison.OrdinalIgnoreCase));
 
-    public (Page Page, Block Block)? FindBlockById(Guid id) => FindBlock(b => b.Id == id);
+    /// <summary>
+    /// Looked up in an index of the current pages; a hit is checked against the block as it is now, as blocks change in
+    /// place (an id given or taken away, a block inserted or removed) before their page is replaced. Only without a
+    /// valid hit are all blocks searched, as before the index.
+    /// </summary>
+    public (Page Page, Block Block)? FindBlockById(Guid id) =>
+        Index().ById.TryGetValue(id, out var hit) && ReferenceEquals(hit.Block.Page, hit.Page) && hit.Block.Id == id
+            ? hit
+            : FindBlock(b => b.Id == id);
 
-    public (Page Page, Block Block)? FindBlockByKey(Guid key) => FindBlock(b => b.Key == key);
+    /// <inheritdoc cref="FindBlockById"/>
+    public (Page Page, Block Block)? FindBlockByKey(Guid key) =>
+        Index().ByKey.TryGetValue(key, out var hit) && ReferenceEquals(hit.Block.Page, hit.Page)
+            ? hit
+            : FindBlock(b => b.Key == key);
+
+    /// <summary>The blocks of <see cref="Pages"/> by id and by key, built again for every new list of pages.</summary>
+    private BlockIndex Index()
+    {
+        var pages = _pages;
+        var index = Volatile.Read(ref _index);
+        if (index is null || !ReferenceEquals(index.Pages, pages))
+        {
+            index = new BlockIndex(pages);
+            Volatile.Write(ref _index, index);
+        }
+
+        return index;
+    }
+
+    /// <summary>The first block in page order for each id, and each block by its key; read-only once built.</summary>
+    private sealed class BlockIndex
+    {
+        public BlockIndex(IReadOnlyList<Page> pages)
+        {
+            Pages = pages;
+            foreach (var page in pages)
+            {
+                foreach (var block in page.AllBlocks())
+                {
+                    ByKey.TryAdd(block.Key, (page, block));
+                    if (block.Id is { } id)
+                    {
+                        ById.TryAdd(id, (page, block));
+                    }
+                }
+            }
+        }
+
+        public IReadOnlyList<Page> Pages { get; }
+
+        public Dictionary<Guid, (Page Page, Block Block)> ById { get; } = [];
+
+        public Dictionary<Guid, (Page Page, Block Block)> ByKey { get; } = [];
+    }
 
     public void ReplacePage(Page page)
     {

@@ -135,6 +135,58 @@ public class VaultTests
     }
 
     [Fact]
+    public void FindBlock_SeesBlocksChangedInPlace()
+    {
+        using var tv = TestVault.Create(
+            ("journals/2026_03_01.md", "- a\n- b\n"),
+            ("pages/Idee.md", $"- x\n	- tief\n	  id:: {IdA}\n"));
+        var vault = tv.Open();
+        var found = vault.FindBlockById(Guid.Parse(IdA))!.Value;
+        var journal = vault.Pages.Single(p => p.Name != "Idee");
+        var b = journal.Roots[1];
+
+        // An id given, moved or taken away without the page being replaced.
+        var idB = Guid.NewGuid();
+        b.SetProperty("id", idB.ToString("D"));
+        Assert.Same(b, vault.FindBlockById(idB)!.Value.Block);
+        found.Block.RemoveProperty("id");
+        Assert.Null(vault.FindBlockById(Guid.Parse(IdA)));
+
+        // A block taken out of its page or put into one.
+        journal.RemoveBlock(b);
+        Assert.Null(vault.FindBlockByKey(b.Key));
+        Assert.Null(vault.FindBlockById(idB));
+        var added = Core.Model.Block.CreateDetached("neu");
+        journal.InsertBlock(null, 0, added);
+        Assert.Same(journal, vault.FindBlockByKey(added.Key)!.Value.Page);
+    }
+
+    [Fact]
+    public void FindBlockById_TwoBlocksWithOneId_FindsTheFirstInPageOrder()
+    {
+        using var tv = TestVault.Create(
+            ("journals/2026_03_01.md", $"- erst\n  id:: {IdA}\n"),
+            ("pages/Idee.md", $"- zweit\n  id:: {IdA}\n"));
+        var vault = tv.Open();
+
+        Assert.Equal("erst", vault.FindBlockById(Guid.Parse(IdA))!.Value.Block.Content);
+    }
+
+    [Fact]
+    public void FindBlock_AfterReplacePage_FindsTheNewBlocks()
+    {
+        using var tv = TestVault.Create(("pages/Idee.md", $"- alt\n  id:: {IdA}\n"));
+        var vault = tv.Open();
+        var old = vault.FindBlockById(Guid.Parse(IdA))!.Value.Block;
+        var path = vault.Pages.Single().FilePath;
+
+        vault.ReplacePage(Parse(path, $"- neu\n  id:: {IdA}\n"));
+
+        Assert.Equal("neu", vault.FindBlockById(Guid.Parse(IdA))!.Value.Block.Content);
+        Assert.Null(vault.FindBlockByKey(old.Key));
+    }
+
+    [Fact]
     public void ReplacePage_SwapsPageRebuildsBooksAndRaisesEvent()
     {
         using var tv = Sample();
