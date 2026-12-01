@@ -839,6 +839,8 @@ public class DialogTests : UiTestContext
         // The exporter can tell a reference to a note (left out as before) from one to an unknown id (missing).
         Assert.True(call.KnownElsewhere!(Guid.Parse(PdfNoteId)));
         Assert.False(call.KnownElsewhere(Guid.NewGuid()));
+        // The finished PDF opens in the system's viewer.
+        Assert.Equal([target], Platform.OpenedUris);
     }
 
     [Fact]
@@ -852,6 +854,21 @@ public class DialogTests : UiTestContext
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-pdf-nowarnings")));
         Assert.Empty(cut.FindAll(".ne-pdf-warnings"));
+    }
+
+    [Fact]
+    public async Task PdfExportDialog_PdfDoesNotOpen_SaysSoAndKeepsTheResult()
+    {
+        using var tv = PdfVault();
+        await PdfSetupAsync(tv);
+        Platform.OpenFailure = new System.ComponentModel.Win32Exception("Keine Anwendung");
+        var cut = Render<PdfExportDialog>();
+
+        cut.Find(".ne-pdf-export").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".ne-pdf-saved")));
+        Assert.Equal(Text("PdfOpenFailed"), cut.Find(".ne-pdf-open-failed").TextContent);
+        Assert.Empty(cut.FindAll(".ne-dialog-error"));
     }
 
     [Fact]
@@ -898,6 +915,7 @@ public class DialogTests : UiTestContext
         Assert.Empty(_exporter.Calls);
         Assert.Empty(cut.FindAll(".ne-pdf-saved"));
         Assert.Empty(cut.FindAll(".ne-dialog-error"));
+        Assert.Empty(Platform.OpenedUris);
     }
 
     [Fact]
@@ -913,6 +931,7 @@ public class DialogTests : UiTestContext
         cut.WaitForAssertion(() => Assert.Equal(Text("PdfFailed"), cut.Find(".ne-dialog-error").TextContent));
         Assert.False(File.Exists(target));
         Assert.Empty(cut.FindAll(".ne-pdf-saved"));
+        Assert.Empty(Platform.OpenedUris);
     }
 
     private async Task<IRenderedComponent<PdfExportDialog>> RenderPrintDialogAsync(TestVault tv)
