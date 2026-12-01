@@ -51,6 +51,9 @@ public sealed class VaultSession : IDisposable
     /// <summary>How long after a change the notes' status (the note cards' dots, spec 7.2) is put together again.</summary>
     public static readonly TimeSpan NoteStatusDelay = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long nothing must be typed before the repetitions of the shown book are analysed.</summary>
+    public static readonly TimeSpan RepetitionQuiet = TimeSpan.FromSeconds(3);
+
     /// <summary>How long after a change the coverage (spec 6.4) is computed again.</summary>
     public static readonly TimeSpan CoverageDelay = TimeSpan.FromSeconds(1);
 
@@ -97,6 +100,15 @@ public sealed class VaultSession : IDisposable
 
     /// <summary>Feeds the worker again after page changes (debounced like the page index); guarded by <see cref="_gate"/>.</summary>
     private ITimer? _feedTimer;
+
+    /// <summary>When the user last typed; under <see cref="_gate"/>.</summary>
+    private DateTimeOffset _lastTyping = DateTimeOffset.MinValue;
+
+    /// <summary>Fires when the typing pause is long enough for the deferred repetitions; under <see cref="_gate"/>.</summary>
+    private ITimer? _repetitionTimer;
+
+    /// <summary>An analysis of the shown book waits for a typing pause; under <see cref="_gate"/>.</summary>
+    private bool _repetitionsDeferred;
 
     /// <summary>The <see cref="_feedTimer"/> is started and has not fired yet; guarded by <see cref="_gate"/>.</summary>
     private bool _feedPending;
@@ -463,10 +475,67 @@ public sealed class VaultSession : IDisposable
     private void ScheduleRepetitionsOfShown(Book? shown)
     {
         _repetitions.CancelExcept(shown is null ? [] : [shown]);
-        if (shown is not null)
+        if (shown is null || DeferRepetitions())
         {
-            _repetitions.Schedule(shown);
+            return;
         }
+
+        _repetitions.Schedule(shown);
+    }
+
+    /// <summary>
+    /// While the user types (less than <see cref="RepetitionQuiet"/> since the last input), the analysis waits for the
+    /// pause: true, and the timer is set for it.
+    /// </summary>
+    private bool DeferRepetitions()
+    {
+        lock (_gate)
+        {
+            var wait = _lastTyping + RepetitionQuiet - _time.GetUtcNow();
+            if (_disposed || wait <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            _repetitionsDeferred = true;
+            SetRepetitionTimer(wait);
+            return true;
+        }
+    }
+
+    /// <summary>Call it under <see cref="_gate"/>.</summary>
+    private void SetRepetitionTimer(TimeSpan due)
+    {
+        if (_repetitionTimer is { } timer)
+        {
+            timer.Change(due, Timeout.InfiniteTimeSpan);
+            return;
+        }
+
+        _repetitionTimer = _time.CreateTimer(_ => OnRepetitionPause(), null, due, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Raised on a timer thread: a deferred analysis runs once the user has paused long enough.</summary>
+    private void OnRepetitionPause()
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_repetitionsDeferred)
+            {
+                return;
+            }
+
+            var wait = _lastTyping + RepetitionQuiet - _time.GetUtcNow();
+            if (wait > TimeSpan.Zero)
+            {
+                SetRepetitionTimer(wait);
+                return;
+            }
+
+            _repetitionsDeferred = false;
+        }
+
+        Dispatch(() => ScheduleShownRepetitions(), "the repetitions after typing");
     }
 
     /// <summary>
@@ -863,6 +932,7 @@ public sealed class VaultSession : IDisposable
 
             _pageIndexTimers.Clear();
             _feedTimer?.Dispose();
+            _repetitionTimer?.Dispose();
             _focusTimer?.Dispose();
             _noteStatus.Dispose();
             _coverage.Dispose();
@@ -1317,8 +1387,29 @@ public sealed class VaultSession : IDisposable
         }
     }
 
-    /// <summary>Called after every input in the editor: the background work waits until nothing was typed for a while (spec 4).</summary>
-    public void NotifyTyping() => _understanding?.Worker.NotifyTyping();
+    /// <summary>
+    /// Called after every input in the editor (on the UI thread): the background work waits until nothing was typed for a
+    /// while (spec 4); the language model's running request and the repetitions' running analysis stop for it.
+    /// </summary>
+    public void NotifyTyping()
+    {
+        _understanding?.Worker.NotifyTyping();
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _lastTyping = _time.GetUtcNow();
+        }
+
+        // A running analysis of the repetitions stops and runs again in the next pause; what it cached stays.
+        if (_repetitions.PauseRuns())
+        {
+            DeferRepetitions();
+        }
+    }
 
     /// <summary>
     /// "Genauer prüfen" (spec 5.2): asks the language model which of the note's best topics and places fits, as the

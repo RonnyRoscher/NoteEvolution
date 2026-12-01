@@ -442,7 +442,9 @@ gepunktet unterstrichen. ‹ und › gehen zum vorigen und nächsten Treffer (er
 je nach Stelle im Buch), ⇄ tauscht Ausgangstext und Gegenstelle. „Verweis ▾“ setzt einen Querverweis vom Ausgangstext
 zur Gegenstelle, umgekehrt oder in beide Richtungen; „Gewollt“ nimmt das Paar aus Zählung und Markierung und geht zum
 nächsten Treffer. ⚙ filtert nach Kapitel und blendet mit „Gewollte anzeigen“ die gewollten Paare wieder ein. Beim
-Tippen bleibt der Tab beim selben Paar, solange es das gibt, sonst beim nächsten nach derselben Stelle. Das Menü
+Tippen bleibt der Tab beim selben Paar, solange es das gibt, sonst beim nächsten nach derselben Stelle. Berechnet
+werden die Wiederholungen erst, wenn 3 s nichts getippt wurde; eine laufende Berechnung hält beim Tippen an und läuft
+in der nächsten Pause weiter (schon berechnete Vektoren bleiben). Das Menü
 „Assistenten“ › „Wiederholungen“ öffnet den Tab. In der Leiste unter der Markierung steht „Wiederholungen: n“ für den
 markierten Bereich; ein Klick listet die Gegenstellen, und eine Zeile öffnet den Tab mit diesem Block als
 Ausgangstext. Die Gliederung zeigt je Überschrift „≈ n“ samt Unterabschnitten. Der Schalter „Wiederholungen anzeigen“
@@ -608,7 +610,7 @@ verglichen; dadurch weiß jede Überschrift, worum es in ihren Unterabschnitten 
   (neueste zuerst). **Vorrang** hat, was gerade vor einem liegt: die Notiz des aktiven Blocks im Notizbereich, dann die
   (bis zu 20) Notizen, die der Reiter „Relevant“ für den Abschnitt am Cursor zeigt. Ihre Kernaussagen und danach ihre
   Zuordnungen kommen direkt nach den Zusammenfassungen des Buchs, vor allen übrigen Notizen. Eine laufende Anfrage
-  wird dafür nicht abgebrochen; was berechnet wird, bleibt gleich. Beim Tippen wartet die Berechnung 10 s Ruhe ab, im Akkubetrieb pausiert sie, der Schalter ⏸/▶ in
+  wird dafür nicht abgebrochen; was berechnet wird, bleibt gleich. Beim Tippen bricht eine laufende Hintergrund-Anfrage ab (sie zählt nicht als Fehlversuch und kommt später wieder), und die Berechnung wartet 10 s Ruhe ab; „Genauer prüfen“ läuft weiter. Im Akkubetrieb pausiert sie, der Schalter ⏸/▶ in
   der Kopfzeile hält sie an. Auf dem Testrechner braucht eine Zusammenfassung etwa 45 s, eine Kernaussage etwa 18 s je
   Eintrag, eine Zuordnung knapp eine Minute. Die Kopfzeile zeigt den Fortschritt mit Balken und Restzeit („Sprachmodell
   34/120 · noch ca. 1 h 10 min“); ein Klick darauf schlüsselt ihn nach Embedding, Zusammenfassungen, Kernaussagen und

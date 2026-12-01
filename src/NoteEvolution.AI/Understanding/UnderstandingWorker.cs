@@ -84,6 +84,9 @@ public sealed class UnderstandingWorker : IDisposable
     private IReadOnlyList<Guid> _priority = [];
     private bool _priorityChanged;
     private DateTimeOffset _lastTyping = DateTimeOffset.MinValue;
+
+    /// <summary>Cancelled by <see cref="NotifyTyping"/>: the running background request's; under <see cref="_gate"/>.</summary>
+    private CancellationTokenSource? _typing;
     private bool _paused;
     private bool _disposed;
 
@@ -200,10 +203,19 @@ public sealed class UnderstandingWorker : IDisposable
         Signal();
     }
 
-    /// <summary>Called after every editor input: no new request starts until <see cref="TypingQuiet"/> passed without input.</summary>
+    /// <summary>
+    /// Called after every editor input: a running background request is cancelled (without counting as a failed attempt;
+    /// it is asked again), and no new one starts until <see cref="TypingQuiet"/> passed without input, so the model does not
+    /// take the computer's power while the user writes. A request the user asked for (<see cref="RunNextAsync"/>) goes on.
+    /// </summary>
     public void NotifyTyping()
     {
-        lock (_gate) _lastTyping = _time.GetUtcNow();
+        lock (_gate)
+        {
+            _lastTyping = _time.GetUtcNow();
+            _typing?.Cancel();
+        }
+
         Signal();
     }
 
@@ -348,10 +360,20 @@ public sealed class UnderstandingWorker : IDisposable
 
         var started = _time.GetTimestamp();
         string answer;
+        using var typing = new CancellationTokenSource();
         try
         {
             using var timeout = new CancellationTokenSource(RequestTimeout, _time);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token, typing.Token);
+            lock (_gate)
+            {
+                _typing = typing;
+                if (_lastTyping + TypingQuiet > _time.GetUtcNow())
+                {
+                    typing.Cancel(); // typed after the pause was checked
+                }
+            }
+
             _busy = true;
             SetCurrent(new UnderstandingCurrent(item.Kind, item.Key));
             try
@@ -360,9 +382,16 @@ public sealed class UnderstandingWorker : IDisposable
             }
             finally
             {
+                lock (_gate) _typing = null;
                 _busy = false;
                 SetCurrent(null);
             }
+        }
+        catch (Exception) when (typing.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            // Interrupted by typing: no failed attempt, the item is asked again once the user pauses.
+            _logger.LogDebug("Language model request for {Identity} stopped for typing", item.Identity);
+            return;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

@@ -245,6 +245,83 @@ public class VaultSessionTests
         Assert.Equal(2, changes);
     }
 
+    private static TestVault RepetitionVault()
+    {
+        const string run = "eins zwei drei vier fuenf sechs sieben acht neun";
+        return TestVault.Create(("pages/Buch - Alpha.md", $"title:: Alpha\ntype:: book\n\n- # Eins\n\t- alpha {run}\n\t- beta {run}\n"));
+    }
+
+    [Fact]
+    public async Task Repetitions_SaveWhileTyping_AnalysedOnlyAfterTheTypingPause()
+    {
+        using var tv = RepetitionVault();
+        using var session = await Open(tv);
+        var changes = 0;
+        session.RepetitionsChanged += () => changes++;
+        var alpha = session.Vault.FindBook("Buch - Alpha")!;
+        session.SetFocus(alpha, alpha.Root.Key);
+        await session.RepetitionsIdle();
+        Assert.Equal(1, changes);
+
+        session.NotifyTyping();
+        alpha.Page.Roots[0].Children[1].SetContent("beta ganz anders als vorher und ohne gemeinsame Worte");
+        session.Writer.Save(alpha.Page);
+        await session.RepetitionsIdle();
+        var saved = session.Vault.FindBook("Buch - Alpha")!;
+        Assert.Equal(1, changes);
+        Assert.False(session.RepetitionsOf(saved).IsFor(saved));
+
+        // Typing again puts the analysis off once more.
+        _time.Advance(TimeSpan.FromSeconds(2));
+        session.NotifyTyping();
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await session.RepetitionsIdle();
+        Assert.Equal(1, changes);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await WaitUntil(() => session.RepetitionsOf(saved).IsFor(saved), session);
+        Assert.Empty(session.RepetitionsOf(saved).All);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task Repetitions_TypingDuringAnAnalysis_StopsItAndRunsItAgainInThePause()
+    {
+        using var tv = RepetitionVault();
+        using var session = await Open(tv);
+        using var hold = new ManualResetEventSlim(false);
+        using var held = new ManualResetEventSlim(false);
+        session.BeforeRepetitionsPublished = () =>
+        {
+            held.Set();
+            hold.Wait(TimeSpan.FromSeconds(10));
+        };
+        var alpha = session.Vault.FindBook("Buch - Alpha")!;
+
+        session.SetFocus(alpha, alpha.Root.Key);
+        Assert.True(held.Wait(TimeSpan.FromSeconds(10)));
+        session.NotifyTyping();
+        session.BeforeRepetitionsPublished = null;
+        hold.Set();
+        await session.RepetitionsIdle();
+        Assert.False(session.RepetitionsOf(alpha).IsFor(alpha));
+
+        _time.Advance(VaultSession.RepetitionQuiet);
+        await WaitUntil(() => session.RepetitionsOf(alpha).IsFor(alpha), session);
+        Assert.Single(session.RepetitionsOf(alpha).All);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition, VaultSession session)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await session.RepetitionsIdle();
+            await Task.Delay(10);
+        }
+
+        Assert.True(condition());
+    }
+
     [Fact]
     public async Task TryUndo_WhileDeletedFileConflictOpen_RefusesAndDoesNotRecreateFile()
     {
