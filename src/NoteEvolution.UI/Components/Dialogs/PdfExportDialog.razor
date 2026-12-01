@@ -95,6 +95,10 @@
         @if (_savedTo is not null)
         {
             <p class="ne-pdf-saved" role="status">@L["PdfSaved", _savedTo]</p>
+            @if (_openFailed)
+            {
+                <p class="ne-pdf-open-failed">@L["PdfOpenFailed"]</p>
+            }
             <p class="ne-pdf-pages">@(_pageCount == 1 ? L["PdfPagesOne"] : L["PdfPages", _pageCount])</p>
             @if (_warnings.Count == 0)
             {
@@ -140,6 +144,7 @@
     private bool _busy;
     private string? _error;
     private string? _savedTo;
+    private bool _openFailed;
     private IReadOnlyList<string> _warnings = [];
 
     [Parameter] public EventCallback OnClose { get; set; }
@@ -315,6 +320,7 @@
         _busy = true;
         _error = null;
         _savedTo = null;
+        _openFailed = false;
         try
         {
             SaveSettings();
@@ -362,11 +368,29 @@
                 // QuestPDF and the file system report problems with various exception types; the app stays usable.
                 Logger.LogError(ex, "The PDF export to {Path} failed", path);
                 _error = L["PdfFailed"];
+                return;
             }
+
+            OpenPdf(path);
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>Shows the finished PDF in the system's viewer; without one the dialog says where it is.</summary>
+    private void OpenPdf(string path)
+    {
+        try
+        {
+            Platform.OpenExternal(path);
+        }
+        catch (Exception ex)
+        {
+            // Process.Start reports a missing viewer or a refused start with various exception types.
+            Logger.LogWarning(ex, "Opening the PDF {Path} failed", path);
+            _openFailed = true;
         }
     }
 

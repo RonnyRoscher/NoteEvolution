@@ -32,7 +32,18 @@ public sealed class FakePlatformServices : IPlatformServices, IDisposable
 
     public Task<string?> PickImageFileAsync() => Task.FromResult(ImageFile);
 
-    public void OpenExternal(string uri) => OpenedUris.Add(uri);
+    /// <summary>Thrown by <see cref="OpenExternal"/>, as when no program opens the file; <c>null</c>: it opens.</summary>
+    public Exception? OpenFailure { get; set; }
+
+    public void OpenExternal(string uri)
+    {
+        if (OpenFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        OpenedUris.Add(uri);
+    }
 
     public void Dispose() => _userData.Dispose();
 }

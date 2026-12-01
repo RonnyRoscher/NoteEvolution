@@ -31,9 +31,7 @@ public sealed class PhotinoPlatformServices(IStringLocalizer<Strings> strings) :
         var window = RequireWindow();
         if (OperatingSystem.IsWindows())
         {
-            // Let the click handler's render go out before the modal dialog blocks.
-            await Task.Yield();
-            var chosen = ShowWindowsSaveDialog(window, folder, suggestedName, extension);
+            var chosen = await ShowWindowsSaveDialog(window, folder, suggestedName, extension);
             return string.IsNullOrEmpty(chosen) ? null : chosen;
         }
 
@@ -53,15 +51,41 @@ public sealed class PhotinoPlatformServices(IStringLocalizer<Strings> strings) :
         return Path.HasExtension(path) ? path : path + extension;
     }
 
-    /// <summary>The system dialog on the window's thread, as Photino's own dialogs run.</summary>
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private string? ShowWindowsSaveDialog(PhotinoWindow window, string folder, string suggestedName, string extension)
+    private Task<string?> ShowWindowsSaveDialog(PhotinoWindow window, string folder, string suggestedName, string extension)
     {
-        string? result = null;
         var owner = window.WindowHandle;
         var title = strings["SaveFileTitle"].Value;
-        window.Invoke(() => result = WindowsSaveDialog.Show(owner, title, folder, suggestedName, extension));
-        return result;
+        return OnDialogThread(() => WindowsSaveDialog.Show(owner, title, folder, suggestedName, extension));
+    }
+
+    /// <summary>
+    /// Runs a modal system dialog on a thread of its own. On the window's thread its message loop would run inside
+    /// the Blazor work item that asked for it, and the WebView's messages it pumps — render acknowledgements among
+    /// them — would be handled out of order; Blazor then stops sending renders and the app looks frozen.
+    /// </summary>
+    private static Task<T> OnDialogThread<T>(Func<T> show)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                done.SetResult(show());
+            }
+            catch (Exception ex)
+            {
+                done.SetException(ex);
+            }
+        })
+        { IsBackground = true, Name = "System dialog" };
+        if (OperatingSystem.IsWindows())
+        {
+            thread.SetApartmentState(ApartmentState.STA);
+        }
+
+        thread.Start();
+        return done.Task;
     }
 
     public async Task<string?> PickImageFileAsync()

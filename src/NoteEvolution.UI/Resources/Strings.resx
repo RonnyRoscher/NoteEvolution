@@ -1229,6 +1229,9 @@
   <data name="PdfExportStart" xml:space="preserve">
     <value>Exportieren …</value>
   </data>
+  <data name="PdfOpenFailed" xml:space="preserve">
+    <value>Die PDF konnte nicht automatisch geöffnet werden. Sie liegt unter dem Pfad oben.</value>
+  </data>
   <data name="PdfSaved" xml:space="preserve">
     <value>PDF gespeichert: {0}</value>
     <comment>{0} = Dateipfad</comment>
