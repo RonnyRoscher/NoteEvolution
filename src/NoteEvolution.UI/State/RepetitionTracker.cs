@@ -184,6 +184,25 @@ internal sealed class RepetitionTracker : IDisposable
     }
 
     /// <summary>
+    /// Cancels every running analysis, keeping what was computed and cached (the user types; the owner schedules again in
+    /// the next pause). True if one was running. Call it on the UI thread.
+    /// </summary>
+    public bool PauseRuns()
+    {
+        lock (_gate)
+        {
+            var any = _runs.Count > 0;
+            foreach (var run in _runs.Values)
+            {
+                run.Cancel();
+            }
+
+            _runs.Clear();
+            return any;
+        }
+    }
+
+    /// <summary>
     /// Once per session, in the background: removes the vectors of texts no block (or sentence of a block) of
     /// <paramref name="books"/> has any more
     /// (every saved edit leaves the old text's vector behind). Call it on the UI thread, with the vault's books, once the

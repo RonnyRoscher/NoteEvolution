@@ -226,6 +226,28 @@ public sealed class UnderstandingWorkerTests
     }
 
     [Fact]
+    public async Task Worker_TypingDuringARequest_CancelsItWithoutAFailureAndAsksAgainWhenQuiet()
+    {
+        await using var f = new Fixture();
+        f.Chat.Gate = new SemaphoreSlim(0);
+        f.Worker.SetWork([], null, [Note("Eins")], []);
+
+        f.Start();
+        await Until(() => f.Chat.Calls.Count == 1);
+        f.Worker.NotifyTyping();
+
+        await Until(() => f.Chat.Calls[0].Cancelled && f.Worker.Progress.Pause == UnderstandingPause.Typing);
+        Assert.Equal(0, f.Store.Attempts("fp-Eins"));
+        Assert.Single(f.Chat.Calls);
+
+        f.Time.Advance(UnderstandingWorker.TypingQuiet);
+        await Until(() => f.Chat.Calls.Count == 2);
+        f.Chat.Gate.Release();
+        await Until(() => f.Store.Get("fp-Eins") is not null);
+        Assert.Equal(0, f.Store.Attempts("fp-Eins"));
+    }
+
+    [Fact]
     public async Task Worker_PausedSwitch_StopsAfterCurrent()
     {
         await using var f = new Fixture();
